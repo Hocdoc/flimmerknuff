@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Flimmerknuff: vier Telespiele für eine oder zwei Personen</title>
+    <meta name="description" content="Vier kleine Telespiele wie früher vor der Flimmerkiste: Motten abwehren, Cowboy-Duell, Panzerduell und Rasenmähen. Allein oder zu zweit, am Computer und am Handy." />
+    <meta name="theme-color" content="#eaa51f" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body>
+    <main id="app">
+      <header class="home">
+        <h1>Flimmerknuff</h1>
+        <p>Vier Telespiele wie früher, allein oder zu zweit</p>
+      </header>
+
+      <div class="tv">
+        <div class="hud" hidden>
+          <p class="score red"><span class="who">Rot</span> <b></b> <span class="lives"></span></p>
+          <p class="middle"></p>
+          <p class="score blue"><span class="lives"></span> <b></b> <span class="who">Blau</span></p>
+          <button type="button" id="pause">Pause</button>
+        </div>
+        <div class="screen">
+          <div class="tube">
+            <canvas id="canvas" width="320" height="240" role="img"></canvas>
+            <div class="overlay" role="dialog" aria-labelledby="overlay-title" hidden>
+              <h2 id="overlay-title"></h2>
+              <p id="overlay-text"></p>
+              <div class="row">
+                <button type="button" class="main" id="again"></button>
+                <button type="button" id="leave">Zur Auswahl</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="knobs home">
+          <button type="button" class="knob" id="sound" aria-pressed="true">Ton</button>
+          <button type="button" class="knob" id="preview" aria-pressed="true">Vorschau</button>
+        </div>
+      </div>
+
+      <form class="shelf home">
+        <fieldset>
+          <legend>Spiel wählen</legend>
+          <div id="carts"></div>
+        </fieldset>
+      </form>
+
+      <section class="info home" aria-live="polite">
+        <h2 id="name"></h2>
+        <div class="row">
+          <button type="button" class="main" data-players="1"><b>1 Person</b><span></span></button>
+          <button type="button" class="main" data-players="2"><b>2 Personen</b><span></span></button>
+        </div>
+        <p id="text"></p>
+        <p id="record"></p>
+      </section>
+
+      <section class="help home">
+        <h2>Steuerung</h2>
+        <dl>
+          <dt>Richtung</dt>
+          <dd id="stick"></dd>
+          <dt>Feuer</dt>
+          <dd id="fire"></dd>
+          <dt class="keys">Tasten für Rot</dt>
+          <dd class="keys"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> und <kbd>Leertaste</kbd></dd>
+          <dt class="keys">Tasten für Blau</dt>
+          <dd class="keys"><kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd> und <kbd>Enter</kbd></dd>
+        </dl>
+        <p class="keys">Allein gelten beide Tastensätze. Gamepads funktionieren auch, <kbd>Esc</kbd> macht Pause.</p>
+        <p>Am Handy erscheinen Stick und Feuerknopf. Zu zweit legt ihr es zwischen euch auf den Tisch.</p>
+      </section>
+
+      <div class="pad red" data-player="0" hidden>
+        <div class="stick" aria-hidden="true"><div class="base"><div class="ball"></div></div></div>
+        <div class="fire" aria-hidden="true"><span>Feuer</span></div>
+      </div>
+      <div class="pad blue" data-player="1" hidden>
+        <div class="stick" aria-hidden="true"><div class="base"><div class="ball"></div></div></div>
+        <div class="fire" aria-hidden="true"><span>Feuer</span></div>
+      </div>
+    </main>
+  </body>
+</html>

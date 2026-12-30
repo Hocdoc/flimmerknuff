@@ -1,0 +1,291 @@
+import "@fontsource/bagel-fat-one/latin.css";
+import "@fontsource-variable/familjen-grotesk/wght.css";
+import "./style.css";
+import { H, IDLE, W, type Game, type PlayerIndex } from "./game";
+import { GAMES, type GameInfo } from "./games";
+import { clearInput, listenKeys, listenPad, readInput } from "./input";
+import { playSound, setMuted, unlockSound } from "./sound";
+
+const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
+const canvas = $<HTMLCanvasElement>("#canvas");
+const g = canvas.getContext("2d")!;
+const hud = $(".hud");
+const overlay = $(".overlay");
+const pads = [...document.querySelectorAll<HTMLElement>(".pad")];
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+
+/** localStorage kann gesperrt sein; dann gelten Einstellungen nur bis zum Neuladen. */
+const store = {
+  get(key: string): string | null {
+    try {
+      return localStorage.getItem(`flimmerknuff.${key}`);
+    } catch {
+      return null;
+    }
+  },
+  set(key: string, value: string): void {
+    try {
+      localStorage.setItem(`flimmerknuff.${key}`, value);
+    } catch {
+      /* ohne Speicher weiterspielen */
+    }
+  },
+};
+
+type Mode = "demo" | "play" | "paused" | "over";
+let mode: Mode = "demo";
+let players: 1 | 2 = 1;
+let info: GameInfo = GAMES.find((x) => x.id === store.get("spiel")) ?? GAMES[0]!;
+let game: Game;
+let previewOn = !calm.matches;
+/** Bilder Rauschen beim Umschalten des Senders. */
+let flicker = 0;
+let ended = 0;
+
+const recordKey = (i: GameInfo, p: number) => `rekord.${i.id}.${p}`;
+
+function startDemo(): void {
+  mode = "demo";
+  ended = 0;
+  game = info.create({ players: info.duel ? 2 : 1, sound: () => {}, random: Math.random });
+  // Kurz vorspielen, damit auch das Standbild etwas zeigt.
+  for (let i = 0; i < 200; i++) game.update([game.bot(0), game.bot(1)]);
+  flicker = calm.matches ? 0 : 14;
+  game.draw(g);
+}
+
+function choose(next: GameInfo): void {
+  info = next;
+  store.set("spiel", info.id);
+  $("#name").textContent = info.name;
+  $("#text").textContent = info.text;
+  $("#stick").textContent = info.stick;
+  $("#fire").textContent = info.fire;
+  $("[data-players='1'] span").textContent = info.one;
+  $("[data-players='2'] span").textContent = info.two;
+  canvas.setAttribute("aria-label", `Spielbild von ${info.name}`);
+  showRecords();
+  startDemo();
+}
+
+function showRecords(): void {
+  const parts = ([1, 2] as const).flatMap((p) => {
+    const best = store.get(recordKey(info, p));
+    return best ? [`${best} Punkte ${p === 1 ? "allein" : "zu zweit"}`] : [];
+  });
+  $("#record").textContent = parts.length ? `Rekord: ${parts.join(", ")}` : "";
+}
+
+function play(count: 1 | 2): void {
+  players = count;
+  unlockSound();
+  clearInput();
+  game = info.create({ players, sound: playSound, random: Math.random });
+  if (mode === "demo") history.pushState({ playing: true }, "");
+  mode = "play";
+  ended = 0;
+  flicker = calm.matches ? 0 : 14;
+  document.body.dataset.playing = String(players);
+  hud.hidden = false;
+  overlay.hidden = true;
+  $(".score.blue").hidden = game.hud.scores[1] === null;
+  pads.forEach((p, i) => (p.hidden = i >= players));
+  scrollTo(0, 0);
+  (document.activeElement as HTMLElement | null)?.blur();
+}
+
+function leave(): void {
+  delete document.body.dataset.playing;
+  hud.hidden = true;
+  overlay.hidden = true;
+  pads.forEach((p) => (p.hidden = true));
+  clearInput();
+  showRecords();
+  startDemo();
+  $(`[data-players='${players}']`).focus({ preventScroll: true });
+}
+
+function showOverlay(title: string, text: string, action: string): void {
+  clearInput();
+  $("#overlay-title").textContent = title;
+  $("#overlay-text").textContent = text;
+  $("#again").textContent = action;
+  overlay.hidden = false;
+  $("#again").focus();
+}
+
+function pause(): void {
+  if (mode !== "play" || game.result) return;
+  mode = "paused";
+  showOverlay("Pause", info.name, "Weiterspielen");
+}
+
+function resume(): void {
+  mode = "play";
+  overlay.hidden = true;
+  ($("#again") as HTMLElement).blur();
+}
+
+function finish(): void {
+  const result = game.result!;
+  mode = "over";
+  let text = result.text;
+  if (result.record !== null) {
+    const key = recordKey(info, players);
+    const best = Number(store.get(key) ?? 0);
+    if (result.record > best) {
+      store.set(key, String(result.record));
+      text += ". Neuer Rekord!";
+    } else text += `. Rekord: ${best}`;
+  }
+  showOverlay(result.title, text, "Noch mal");
+}
+
+function updateHud(): void {
+  const { scores, lives, middle } = game.hud;
+  const set = (el: HTMLElement, text: string) => {
+    if (el.textContent !== text) el.textContent = text;
+  };
+  for (const [i, name] of ["red", "blue"].entries()) {
+    set($(`.score.${name} b`), String(scores[i as PlayerIndex] ?? ""));
+    const el = $(`.score.${name} .lives`);
+    set(el, lives ? "♥".repeat(Math.max(0, lives[i as PlayerIndex])) : "");
+    if (lives) el.setAttribute("aria-label", `${lives[i as PlayerIndex]} Leben`);
+  }
+  set($(".middle"), middle);
+}
+
+function step(): void {
+  if (mode === "demo") {
+    game.update([game.bot(0), game.bot(1)]);
+    if (game.result && ++ended > 120) startDemo();
+  } else if (mode === "play") {
+    const alone = players === 1;
+    const second = alone ? (info.duel ? game.bot(1) : IDLE) : readInput(1, false);
+    game.update([readInput(0, alone), second]);
+    if (game.result && ++ended > 55) finish();
+  }
+}
+
+function drawNoise(): void {
+  for (let y = 0; y < H; y += 4)
+    for (let x = 0; x < W; x += 8) {
+      const v = 60 + Math.floor(Math.random() * 170);
+      g.fillStyle = `rgb(${v} ${v} ${v})`;
+      g.fillRect(x, y, 8, 4);
+    }
+}
+
+const TICK = 1000 / 60;
+let last = 0;
+let debt = 0;
+function frame(now: number): void {
+  requestAnimationFrame(frame);
+  debt = Math.min(debt + now - last, TICK * 5);
+  last = now;
+  if (mode === "demo" && !previewOn) return;
+  let moved = false;
+  while (debt >= TICK) {
+    debt -= TICK;
+    moved = true;
+    if (flicker > 0) flicker--;
+    else step();
+  }
+  if (!moved) return;
+  if (flicker > 0) return drawNoise();
+  game.draw(g);
+  if (mode !== "demo") updateHud();
+}
+
+// Spielmodule im Regal
+const carts = $("#carts");
+for (const item of GAMES) {
+  const label = document.createElement("label");
+  label.className = `cart ${item.id}`;
+  const input = document.createElement("input");
+  input.type = "radio";
+  input.name = "spiel";
+  input.value = item.id;
+  input.checked = item === info;
+  input.addEventListener("change", () => {
+    choose(item);
+    // Am Handy liegen die Startknöpfe sonst unter dem Bildrand.
+    if ($(".info").getBoundingClientRect().bottom > innerHeight) $(".info .row").scrollIntoView({ block: "center", behavior: calm.matches ? "auto" : "smooth" });
+  });
+  const picture = document.createElement("canvas");
+  picture.width = 120;
+  picture.height = 52;
+  picture.setAttribute("aria-hidden", "true");
+  const name = document.createElement("span");
+  name.textContent = item.name;
+  label.append(input, picture, name);
+  carts.append(label);
+}
+
+/** Etiketten: Ausschnitte aus echten Spielbildern. */
+function drawLabels(): void {
+  const crop = { mottenkugel: [28, 22], querschlaeger: [32, 110], kettenknall: [10, 94], maehdrama: [100, 94] } as const;
+  const full = document.createElement("canvas");
+  full.width = W;
+  full.height = H;
+  const f = full.getContext("2d")!;
+  for (const item of GAMES) {
+    item.create({ players: 2, sound: () => {}, random: Math.random }).draw(f);
+    const [x, y] = crop[item.id];
+    $<HTMLCanvasElement>(`.cart.${item.id} canvas`).getContext("2d")!.drawImage(full, x, y, 120, 52, 0, 0, 120, 52);
+  }
+}
+
+function toggle(button: HTMLElement, on: boolean): void {
+  button.setAttribute("aria-pressed", String(on));
+}
+let soundOn = store.get("ton") !== "aus";
+const applySound = () => {
+  setMuted(!soundOn);
+  toggle($("#sound"), soundOn);
+};
+$("#sound").addEventListener("click", () => {
+  soundOn = !soundOn;
+  store.set("ton", soundOn ? "an" : "aus");
+  applySound();
+  if (soundOn) {
+    unlockSound();
+    playSound("pick");
+  }
+});
+$("#preview").addEventListener("click", () => {
+  previewOn = !previewOn;
+  toggle($("#preview"), previewOn);
+});
+
+for (const b of document.querySelectorAll<HTMLElement>("[data-players]")) b.addEventListener("click", () => play(b.dataset.players === "2" ? 2 : 1));
+$("#pause").addEventListener("click", pause);
+$("#again").addEventListener("click", () => (mode === "paused" ? resume() : play(players)));
+$("#leave").addEventListener("click", () => history.back());
+addEventListener("popstate", () => {
+  if (mode !== "demo") leave();
+  else if (history.state?.playing) history.back(); // „Vorwärts“ führt in kein laufendes Spiel zurück
+});
+if (history.state?.playing) history.replaceState(null, "");
+document.addEventListener("visibilitychange", () => document.hidden && pause());
+addEventListener("keydown", (e) => {
+  if (mode === "demo") return;
+  // Noch gedrückte Feuertaste soll im Ergebnisfenster nichts auslösen.
+  if (e.repeat && !overlay.hidden) e.preventDefault();
+  if (e.code === "Escape" && !e.repeat) mode === "paused" ? resume() : pause();
+});
+
+listenKeys(() => mode === "play");
+pads.forEach((p, i) => listenPad(p, i as PlayerIndex));
+const useTouch = (on: boolean) => document.body.classList.toggle("touch", on);
+useTouch(matchMedia("(pointer: coarse)").matches);
+addEventListener("pointerdown", (e) => e.pointerType === "touch" && useTouch(true), true);
+
+applySound();
+toggle($("#preview"), previewOn);
+drawLabels();
+choose(info);
+requestAnimationFrame((t) => {
+  last = t;
+  frame(t);
+});
