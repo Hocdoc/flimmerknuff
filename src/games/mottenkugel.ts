@@ -18,7 +18,13 @@ const LEVELS = [
   { dust: 3, rate: 0.01, fall: 1.3, lower: 0 },
   { dust: 5, rate: 0.025, fall: 1.9, lower: 2 },
 ] as const;
+/** So viele Mottenkugeln darf jeder zugleich in der Luft haben. */
+export const MAX_SHOTS = 3;
+const START_LIVES = 3;
 const BONUS_LIFE = 1500;
+/** Mindestabstand der Marschtöne in Schritten, sonst rattern die letzten Motten. */
+const MARCH_GAP = 8;
+const MARCH = ["march1", "march2", "march3", "march4"] as const;
 const LAMP_POINTS = [50, 100, 150, 300];
 const PULLI_Y = 184;
 
@@ -37,6 +43,13 @@ const CANNON = [
   { r: "#ff5a3c", s: "#ffd9b8" },
   { r: "#5e97ff", s: "#d4e4ff" },
 ].map((c) => new Sprite(mirror([".......ss", ".......ss", "......rrr", "......rrr", "...rrrrrr", "..rrrrrrr", ".rrrrrrrr", "rrrssrrrr", "rrrrrrrrr", ".ss...ss."]), c));
+/** Kleine Werfer auf der Holzleiste: ein Bild je Leben, verlorene dunkel. */
+const LIFE_ROWS = mirror(["....s", "...rr", "..rrr", ".rrrr", "rrsrr", "rrrrr"]);
+const LIFE = [
+  { r: "#ff5a3c", s: "#ffd9b8" },
+  { r: "#5e97ff", s: "#d4e4ff" },
+].map((c) => new Sprite(LIFE_ROWS, c));
+const LIFE_LOST = new Sprite(LIFE_ROWS, { r: "#6b4229", s: "#6b4229" });
 const PULLI = mirror(["...www.....", ".wwwwwww...", "wwwwwwwwwww", "wwwwwwwwwww", "sssssssssss", "wwwwwwwwwww", "ww.wwwwwwww", "ss.ssssssss", "ww.wwwwwwww", "...wwwwwwww", "...sssssssss".slice(0, 11), "...wwwwwwww", "...wwwwwwww"]);
 const PULLI_COLORS = [
   { w: "#e8563a", s: "#ffd27a" },
@@ -55,7 +68,7 @@ export class Mottenkugel implements Game {
   level = 1;
   moths: Moth[] = [];
   private swarm = { dir: 1, next: 0, drop: false };
-  private shots: Shot[] = [];
+  shots: Shot[] = [];
   private dust: { x: number; y: number }[] = [];
   private pullis: { x: number; color: number; cells: boolean[][] }[] = [];
   private players: { x: number; cooldown: number; safe: number }[];
@@ -63,10 +76,11 @@ export class Mottenkugel implements Game {
   private lampIn = 700;
   private bonus = [false, false];
   private beat = 0;
+  private sinceBeat = 0;
   private fx = new Particles();
 
   constructor(private o: GameOptions) {
-    this.lives = [3, o.players === 2 ? 3 : 0];
+    this.lives = [START_LIVES, o.players === 2 ? START_LIVES : 0];
     this.players = o.players === 2 ? [W / 3, (W / 3) * 2].map((x) => ({ x, cooldown: 0, safe: 0 })) : [{ x: W / 2, cooldown: 0, safe: 0 }];
     this.startLevel();
   }
@@ -91,7 +105,7 @@ export class Mottenkugel implements Game {
     if (this.bonus[i] || this.score[i] < BONUS_LIFE) return;
     this.bonus[i] = true;
     this.lives[i]++;
-    this.o.sound("win");
+    this.o.sound("life");
   }
 
   /** Knabbert ein Loch in einen Pullover. true, wenn dort noch Wolle war. */
@@ -133,10 +147,10 @@ export class Mottenkugel implements Game {
       p.x = clamp(p.x + clamp(input.x * 1.4, -1, 1) * 2, 10, W - 10);
       if (p.safe > 0) p.safe--;
       if (p.cooldown > 0) p.cooldown--;
-      if (input.fire && p.cooldown === 0 && !this.shots.some((s) => s.owner === i)) {
+      if (input.fire && p.cooldown === 0 && this.shots.filter((s) => s.owner === i).length < MAX_SHOTS) {
         this.shots.push({ x: p.x, y: PLAYER_Y - 6, owner: i as PlayerIndex });
         p.cooldown = 12;
-        this.o.sound("shoot");
+        this.o.sound("throw");
       }
     });
   }
@@ -144,18 +158,23 @@ export class Mottenkugel implements Game {
   private updateShots(): void {
     this.shots = this.shots.filter((s) => {
       s.y -= 4;
-      if (s.y < 0 || this.bite(s.x, s.y, 1)) return false;
+      if (s.y < 0) return false;
+      if (this.bite(s.x, s.y, 1)) {
+        this.o.sound("wool");
+        return false;
+      }
       if (this.lamp && Math.abs(s.x - this.lamp.x) < 9 && Math.abs(s.y - 14) < 9) {
         this.award(s.owner, LAMP_POINTS[Math.floor(this.o.random() * LAMP_POINTS.length)]!);
         this.fx.burst(this.lamp.x, 14, ["#ffe27a", "#ffffff"], 24, 2.4);
         this.lamp = null;
-        this.o.sound("pick");
+        this.o.sound("lamp");
         return false;
       }
       const speck = this.dust.findIndex((d) => Math.abs(d.x - s.x) < 4 && Math.abs(d.y - s.y) < 5);
       if (speck >= 0) {
         this.dust.splice(speck, 1);
         this.fx.burst(s.x, s.y, ["#ffd9b8", "#ffffff"], 6, 1);
+        this.o.sound("puff");
         return false;
       }
       const i = this.moths.findIndex((m) => Math.abs(m.x - s.x) < 9 && Math.abs(m.y - s.y) < 7);
@@ -165,13 +184,14 @@ export class Mottenkugel implements Game {
       const kind = KINDS[moth!.kind]!;
       this.award(s.owner, kind.points);
       this.fx.burst(s.x, s.y, [kind.colors.w, kind.colors.b]);
-      this.o.sound("hit");
+      this.o.sound("moth");
       return false;
     });
   }
 
   private updateSwarm(): void {
     if (this.moths.length === 0) return;
+    this.sinceBeat++;
     if (this.swarm.next >= this.moths.length) this.nextPass();
     const m = this.moths[this.swarm.next]!;
     m.x += STEP * this.swarm.dir;
@@ -192,7 +212,9 @@ export class Mottenkugel implements Game {
     const { dir } = this.swarm;
     const edge = this.moths.some((m) => (dir > 0 ? m.x > W - 10 - STEP : m.x < 10 + STEP));
     this.swarm = { dir: edge ? -dir : dir, next: 0, drop: edge };
-    if (this.moths.length > 5 || ++this.beat % 6 === 0) this.o.sound("tick");
+    if (this.sinceBeat < MARCH_GAP) return;
+    this.sinceBeat = 0;
+    this.o.sound(MARCH[this.beat++ % MARCH.length]!);
   }
 
   private updateDust(): void {
@@ -205,7 +227,7 @@ export class Mottenkugel implements Game {
       this.lives[hit as PlayerIndex]--;
       p.safe = 120;
       this.fx.burst(p.x, PLAYER_Y, ["#ffffff", "#ffb08a"], 20, 2);
-      this.o.sound("boom");
+      this.o.sound("dusted");
       return false;
     });
     if (this.lives[0] + this.lives[1] <= 0) this.end(t("Eingestaubt!", "Dusted!"));
@@ -276,6 +298,16 @@ export class Mottenkugel implements Game {
     this.players.forEach((p, i) => {
       if (this.lives[i as PlayerIndex] > 0 && !(p.safe % 12 > 6)) CANNON[i]!.draw(g, p.x, PLAYER_Y);
     });
+    this.players.forEach((_, i) => this.drawLives(g, i as PlayerIndex));
     this.fx.draw(g);
+  }
+
+  /** Leben auf der Holzleiste: Rot links, Blau rechts, von außen nach innen. */
+  private drawLives(g: CanvasRenderingContext2D, i: PlayerIndex): void {
+    const slots = Math.max(START_LIVES, this.lives[i]);
+    for (let n = 0; n < slots; n++) {
+      const x = 9 + n * 12;
+      (n < this.lives[i] ? LIFE[i]! : LIFE_LOST).draw(g, i === 0 ? x : W - x, 235);
+    }
   }
 }

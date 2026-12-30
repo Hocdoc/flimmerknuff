@@ -33,6 +33,8 @@ export interface Hud {
   /** Verbleibende Leben, null bei Duellen. */
   lives: [number, number] | null;
   middle: string;
+  /** Restzeit, groß angezeigt. */
+  clock?: string;
 }
 
 export interface GameResult {
@@ -50,6 +52,8 @@ export interface Game {
   bot(player: PlayerIndex): PlayerInput;
   readonly hud: Hud;
   readonly result: GameResult | null;
+  /** Alle Zahlen, die den Verlauf bestimmen; auf zwei Geräten müssen sie gleich sein. */
+  state?(): number[];
 }
 
 export const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));

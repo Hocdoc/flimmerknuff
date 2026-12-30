@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { H, IDLE, W, type Game, type Skill } from "../src/game";
 import { GAMES, type GameId } from "../src/games";
-import { Kettenknall, MATCH } from "../src/games/kettenknall";
+import { Kettenknall, MATCH, MAX_SHELLS } from "../src/games/kettenknall";
 import { COLS, Maehdrama, makeGarden, ROWS } from "../src/games/maehdrama";
 import { BOTTOM, Mondmoebel } from "../src/games/mondmoebel";
-import { Mottenkugel } from "../src/games/mottenkugel";
-import { GOAL as ROUNDS, Nummernnatter } from "../src/games/nummernnatter";
-import { GOAL, MAX_BULLETS, Querschlaeger } from "../src/games/querschlaeger";
+import { MAX_SHOTS, Mottenkugel } from "../src/games/mottenkugel";
+import { LIVES, Nummernnatter } from "../src/games/nummernnatter";
+import { GOAL, MAX_BULLETS, PARTY, Querschlaeger, SCENES } from "../src/games/querschlaeger";
 import { GOAL as DRY, Rutschruepel } from "../src/games/rutschruepel";
 
 function seeded(seed: number): () => number {
@@ -65,6 +65,19 @@ describe("Mottenkugel", () => {
     playIdle(game, 60 * 900);
     expect(game.result?.title).toBe("Die Motten sind da!");
     expect(game.lives[0]).toBe(3);
+  });
+  it("lässt bei gedrücktem Feuer drei Kugeln je Person zugleich fliegen, nie mehr", () => {
+    const thrown: number[] = [];
+    let t = 0;
+    const game = new Mottenkugel({ ...options(2), sound: (name) => void (name === "throw" && thrown.push(t)) });
+    const fire = { ...IDLE, fire: true };
+    const most = [0, 0];
+    for (; t < 600; t++) {
+      game.update([fire, fire]);
+      for (const i of [0, 1]) most[i] = Math.max(most[i]!, game.shots.filter((s) => s.owner === i).length);
+    }
+    expect(most).toEqual([MAX_SHOTS, MAX_SHOTS]);
+    expect(thrown.filter((x) => x < 30)).toHaveLength(2 * MAX_SHOTS);
   });
 });
 
@@ -131,7 +144,7 @@ describe("Querschläger", () => {
         expect(b.y).toBeGreaterThanOrEqual(0);
         expect(b.y).toBeLessThanOrEqual(H);
       }
-      expect(game.bullets.length).toBeLessThanOrEqual(2 * MAX_BULLETS);
+      expect(game.bullets.length).toBeLessThanOrEqual(2 * 3 * MAX_BULLETS); // Fächerschuss: drei je Schuss
     });
     expect(bounced).toBeGreaterThan(1);
   });
@@ -153,6 +166,98 @@ describe("Querschläger", () => {
     expect(game.bullets).toHaveLength(0);
     game.update([IDLE, IDLE]);
     expect(game.bullets).toHaveLength(1);
+  });
+  /** Setzt das Spiel in die Szene mit so einem Hindernis. */
+  const sceneWith = (kind: string) => {
+    const game = new Querschlaeger(options(2));
+    for (let n = 0; n < SCENES.length && !game.obstacles.some((o) => o.kind === kind); n++) game["nextScene"]();
+    return game;
+  };
+  it("lässt über die Mitte laufen und in beide Richtungen schießen", () => {
+    const game = new Querschlaeger(options(2));
+    for (let i = 0; i < 160; i++) game.update([{ ...IDLE, x: 1 }, IDLE]);
+    expect(game.men[0].x).toBeGreaterThan(W / 2 + 30);
+    game.men[1].y = 200;
+    for (const x of [-1, 1]) {
+      game.bullets = [];
+      for (let i = 0; i < 25; i++) game.update([{ ...IDLE, x, fire: true }, IDLE]);
+      game.update([IDLE, IDLE]);
+      expect(Math.sign(game.bullets[0]!.vx)).toBe(x);
+    }
+  });
+  it("hat Levels ohne überlappende Hindernisse und mit freien Startplätzen", () => {
+    for (const { name, build } of SCENES) {
+      const all = build();
+      all.forEach((a, i) => {
+        expect(a.x, name).toBeGreaterThanOrEqual(70);
+        expect(a.x + a.w, name).toBeLessThanOrEqual(W - 70);
+        for (const b of all.slice(i + 1)) expect(a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h, `${name}: ${a.kind}, ${b.kind}`).toBe(false);
+      });
+    }
+  });
+  it("lässt niemanden in Hindernisse laufen", () => {
+    for (let seed = 1; seed <= 4; seed++) {
+      const game = new Querschlaeger(options(2, seed));
+      playOut(game, 60 * 240, () => {
+        if (game["freeze"] === 0) for (const m of game.men) expect(game["blocked"](m.x, m.y), `${game.hud.middle} ${m.x} ${m.y}`).toBe(false);
+      });
+    }
+  });
+  it("lässt Zugteile nur ganz außerhalb des Bildes auftauchen", () => {
+    const game = sceneWith("lok");
+    const train = game.obstacles;
+    let wraps = 0;
+    for (let i = 0; i < 1500; i++) {
+      const before = train.map((o) => o.y);
+      game.update([IDLE, IDLE]);
+      train.forEach((o, n) => {
+        if (o.y >= before[n]!) return;
+        wraps++;
+        expect(before[n]).toBeGreaterThanOrEqual(H - 1);
+        expect(o.y + o.h).toBeLessThan(0);
+      });
+    }
+    expect(wraps).toBeGreaterThan(8);
+  });
+  it("gibt dem anderen den Punkt, wenn der Zug jemanden überfährt; ein Stern rettet", () => {
+    for (const star of [false, true]) {
+      const game = sceneWith("lok");
+      Object.assign(game.men[0], { x: W / 2, star });
+      for (let i = 0; i < 300; i++) game.update([IDLE, IDLE]);
+      expect(game.score).toEqual([0, star ? 0 : 1]);
+    }
+  });
+  it("sprengt mit dem Pulverfass, wer daneben steht; trifft es beide, zählt es nicht", () => {
+    for (const both of [false, true]) {
+      const game = sceneWith("pulver");
+      const keg = game.obstacles.find((o) => o.kind === "pulver")!;
+      Object.assign(game.men[0], { x: keg.x - 15, y: keg.y });
+      if (both) Object.assign(game.men[1], { x: keg.x + 30, y: keg.y });
+      game["explode"](keg);
+      expect(game.obstacles).not.toContain(keg);
+      expect(game.men.map((m) => m.down)).toEqual([1, both ? 1 : 0]);
+      expect(game.score).toEqual([0, both ? 0 : 1]);
+    }
+  });
+  it("feiert den Sieger, bevor das Ergebnis kommt; Feuer kürzt ab, gehaltenes nicht", () => {
+    for (const [press, min, max] of [[() => false, PARTY - 5, PARTY + 5], [() => true, PARTY - 5, PARTY + 5], [(t: number) => t % 20 < 5, 85, 130]] as const) {
+      const game = new Querschlaeger(options(2));
+      game.score[0] = GOAL - 1;
+      game["fell"]([1]);
+      let t = 0;
+      for (; !game.result && t < 2000; t++) game.update([{ ...IDLE, fire: press(t) }, IDLE]);
+      expect(game.result?.title).toBe("Rot gewinnt!");
+      expect(t - 80).toBeGreaterThanOrEqual(min);
+      expect(t - 80).toBeLessThanOrEqual(max);
+    }
+  });
+  it("verteilt alle drei Extras", () => {
+    const seen = new Set<string>();
+    for (let seed = 1; seed <= 4; seed++) {
+      const game = new Querschlaeger(options(2, seed));
+      playOut(game, 60 * 120, () => game.crate && seen.add(game.crate.extra));
+    }
+    expect([...seen].sort()).toEqual(["faecher", "stern", "stiefel"]);
   });
 });
 
@@ -190,18 +295,28 @@ describe("Nummernnatter", () => {
     expect(game.result).toBeNull();
     expect(game.snakes[0]!.dir).toEqual([1, 0]);
   });
-  it("endet zu zweit bei 5 gewonnenen Runden", () => {
-    for (let seed = 1; seed <= 2; seed++) {
-      const game = new Nummernnatter(options(2, seed, 2));
-      playOut(game, 60 * 60 * 15);
-      expect(Math.max(...game.score), `${game.score}`).toBe(ROUNDS);
-      expect(Math.min(...game.score)).toBeLessThan(ROUNDS);
-      expect(game.result?.record).toBeNull();
-    }
+  it.each([1, 2])("endet zu zweit, wenn jemand alle Leben verloren hat, und zählt Punkte, Partie %i", (seed) => {
+    const game = new Nummernnatter(options(2, seed, 2));
+    playOut(game, 60 * 60 * 15);
+    expect(Math.min(...game.lives), `${game.lives}`).toBe(0);
+    expect(Math.max(...game.lives)).toBeGreaterThan(0);
+    expect(Math.min(...game.score)).toBeGreaterThan(0);
+    expect(game.result?.title).toBe(game.lives[0] > 0 ? "Rot gewinnt!" : "Blau gewinnt!");
+    expect(game.result?.text).toBe(`${LIVES - game.lives[1]} zu ${LIVES - game.lives[0]} Runden, ${game.score[0]} zu ${game.score[1]} Punkte`);
+    expect(game.result?.record).toBeNull();
   });
 });
 
 describe("Kettenknall", () => {
+  it("lässt je Panzer zwei Granaten zugleich fliegen, nie mehr", () => {
+    const game = new Kettenknall(options(2));
+    const most = [0, 0];
+    for (let t = 0; t < 1200; t++) {
+      game.update([{ ...IDLE, fire: true }, { ...IDLE, fire: true }]);
+      for (const i of [0, 1]) most[i] = Math.max(most[i]!, game.shells.filter((s) => s.owner === i).length);
+    }
+    expect(most).toEqual([MAX_SHELLS, MAX_SHELLS]);
+  });
   it("hält Panzer und Granaten aus den Mauern heraus", () => {
     const game = new Kettenknall(options(2, 9));
     playOut(game, 60 * 180, () => {

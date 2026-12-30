@@ -8,6 +8,8 @@ const CELL = 20;
 const R = 7;
 const SHELL_SPEED = 2.5;
 const BOUNCES = 3;
+/** So viele Granaten darf jeder zugleich in der Luft haben. */
+export const MAX_SHELLS = 2;
 const FREEZE = 70;
 /** Mindestpause des Computers zwischen zwei Schüssen, je Schwierigkeit. */
 const BOT_WAIT = [130, 90, 45] as const;
@@ -65,7 +67,7 @@ export class Kettenknall implements Game {
 
   get hud(): Hud {
     const s = Math.ceil(this.left / 60);
-    return { scores: [this.score[0], this.score[1]], lives: null, middle: `${MAPS[this.map]!.name}, ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` };
+    return { scores: [this.score[0], this.score[1]], lives: null, middle: MAPS[this.map]!.name, clock: `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` };
   }
 
   private spawn(i: PlayerIndex): Tank {
@@ -137,7 +139,7 @@ export class Kettenknall implements Game {
     this.move(t, i, Math.cos(t.a) * drive * 1.05, Math.sin(t.a) * drive * 1.05);
     if (t.safe > 0) t.safe--;
     if (t.cooldown > 0) t.cooldown--;
-    if (input.fire && t.cooldown === 0 && !this.shells.some((s) => s.owner === i)) {
+    if (input.fire && t.cooldown === 0 && this.shells.filter((s) => s.owner === i).length < MAX_SHELLS) {
       this.shells.push(this.aimShell(t, i));
       t.cooldown = 32;
       this.o.sound("shoot");

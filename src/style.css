@@ -375,6 +375,55 @@ legend {
   outline-offset: 2px;
   z-index: 1;
 }
+/* Einladung auf ein zweites Gerät */
+#online-dialog {
+  width: min(26rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: 1.4rem;
+  color: var(--pflaume);
+  background: var(--creme);
+  border: 0;
+  border-radius: 0.6rem;
+  text-align: center;
+}
+#online-dialog:modal {
+  overscroll-behavior: contain;
+}
+#online-dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgb(56 21 44 / 0.75);
+}
+#online-dialog h2 {
+  font-size: 1.7rem;
+}
+#online-dialog p {
+  margin-top: 0.6rem;
+}
+#online-qr {
+  width: min(100%, 16rem, 45dvh);
+  margin: 0.8rem auto;
+}
+#online-qr svg {
+  display: block;
+  width: 100%;
+  border-radius: 0.4rem;
+}
+#online-dialog button:not(.main) {
+  padding: 0.4rem 1.1rem;
+  color: var(--petrol);
+  border: 2px solid currentcolor;
+  border-radius: 0.5rem;
+  background: none;
+  font-weight: 700;
+}
+#online-status {
+  font-weight: 700;
+}
+#online-dialog .row {
+  justify-content: center;
+  margin-top: 1rem;
+}
 .touch .keys {
   display: none;
 }
@@ -542,16 +591,26 @@ footer details p {
   background: var(--blau);
 }
 .score b {
-  font: 400 1.35rem/1 var(--dick);
+  font: 400 2.1rem/1 var(--dick);
   font-variant-numeric: tabular-nums;
 }
 .score .lives {
-  font-size: 0.8rem;
+  font-size: 1.5rem;
+  line-height: 1;
 }
 .middle {
   flex: 1;
   text-align: center;
   font-size: 0.95rem;
+}
+.middle .clock {
+  margin-inline-start: 0.4rem;
+  font: 400 2.1rem/1 var(--dick);
+  font-variant-numeric: tabular-nums;
+  vertical-align: middle;
+}
+.middle .clock:empty {
+  display: none;
 }
 .hud .fullscreen {
   display: grid;
@@ -651,7 +710,8 @@ footer details p {
 .red :is(.ball, .fire b) {
   background: var(--rot);
 }
-.blue :is(.ball, .fire b) {
+.blue :is(.ball, .fire b),
+.play-blue .red :is(.ball, .fire b) {
   background: var(--blau);
 }
 
@@ -723,6 +783,32 @@ footer details p {
   }
   .middle {
     font-size: 0.85rem;
+  }
+  /* Neben der großen Uhr ist kein Platz für den Kartennamen. */
+  .hud[data-game="kettenknall"] .place {
+    display: none;
+  }
+  .middle .clock {
+    margin: 0;
+  }
+  .score .lives {
+    font-size: 1rem;
+  }
+  /* Zu zweit müssen zwei vierstellige Punktzahlen nebeneinander passen. */
+  [data-playing="2"] .hud .score {
+    flex-direction: column;
+    gap: 0;
+    padding: 0.1rem 0.3rem;
+  }
+  [data-playing="2"] .hud {
+    gap: 0.25rem;
+    padding-inline: 0.25rem;
+  }
+  [data-playing="2"] .hud .score b {
+    font-size: 1.5rem;
+  }
+  [data-playing="2"] .hud .score.blue {
+    flex-direction: column-reverse;
   }
 }
 

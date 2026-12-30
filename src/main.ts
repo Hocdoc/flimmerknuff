@@ -5,6 +5,8 @@ import { H, IDLE, W, type Game, type PlayerIndex, type Skill } from "./game";
 import { GAMES, type GameInfo } from "./games";
 import { english, t } from "./i18n";
 import { clearInput, listenKeys, listenPad, readInput } from "./input";
+import { checksum, seeded } from "./lockstep";
+import { checkInvitation, invite, onlineReady, type OnlineEvents, type Session } from "./online";
 import { playSound, setMuted, unlockSound } from "./sound";
 
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
@@ -50,6 +52,8 @@ let previewOn = !calm.matches;
 /** Bilder Rauschen beim Umschalten des Senders. */
 let flicker = 0;
 let ended = 0;
+/** Gesetzt, solange auf zwei Geräten gespielt wird. */
+let online: Session | null = null;
 
 const recordKey = (i: GameInfo, p: number) => `rekord.${i.id}.${p}.${SKILLS[skill]}`;
 
@@ -74,6 +78,7 @@ function choose(next: GameInfo): void {
   for (const el of document.querySelectorAll<HTMLElement>("#fire, #fire-label, .fire")) el.hidden = !info.fire;
   $("[data-players='1'] small").textContent = info.one;
   $("[data-players='2'] small").textContent = info.two;
+  $("#online").hidden = !info.online || !onlineReady;
   canvas.setAttribute("aria-label", t(`Spielbild von ${info.name}`, `${info.name} game screen`));
   showRecords();
   startDemo();
@@ -104,25 +109,33 @@ function showRecords(): void {
   }
 }
 
-function play(count: 1 | 2): void {
+function play(count: 1 | 2, random: () => number = Math.random): void {
   players = count;
   unlockSound();
   clearInput();
-  game = info.create({ players, skill, sound: playSound, random: Math.random });
+  game = info.create({ players, skill, sound: playSound, random });
   if (mode === "demo") history.pushState({ playing: true }, "");
   mode = "play";
   ended = 0;
   flicker = calm.matches ? 0 : 14;
-  document.body.dataset.playing = String(players);
+  // Auf zwei Geräten hat jedes nur eine Steuerung, wie beim Spiel allein.
+  const padCount = online ? 1 : players;
+  document.body.dataset.playing = String(padCount);
+  document.body.classList.toggle("play-blue", online?.player === 1);
+  hud.dataset.game = info.id;
   hud.hidden = false;
   overlay.hidden = true;
   $(".score.blue").hidden = game.hud.scores[1] === null;
-  pads.forEach((p, i) => (p.hidden = i >= players));
+  pads.forEach((p, i) => (p.hidden = i >= padCount));
   scrollTo(0, 0);
   (document.activeElement as HTMLElement | null)?.blur();
 }
 
 function leave(): void {
+  const wasOnline = online !== null;
+  online?.leave();
+  online = null;
+  document.body.classList.remove("play-blue");
   delete document.body.dataset.playing;
   hud.hidden = true;
   overlay.hidden = true;
@@ -130,7 +143,7 @@ function leave(): void {
   clearInput();
   showRecords();
   startDemo();
-  $(`[data-players='${players}']`).focus({ preventScroll: true });
+  $(wasOnline ? "#online" : `[data-players='${players}']`).focus({ preventScroll: true });
 }
 
 function showOverlay(title: string, text: string, action: string, record = false): void {
@@ -139,17 +152,23 @@ function showOverlay(title: string, text: string, action: string, record = false
   $("#overlay-title").textContent = title;
   $("#overlay-text").textContent = text;
   $("#again").textContent = action;
+  $("#again").hidden = !action;
   overlay.hidden = false;
-  $("#again").focus();
+  $(action ? "#again" : "#leave").focus();
 }
 
-function pause(): void {
+/** remote: Das andere Gerät hat Pause gemacht. */
+function pause(remote = false): void {
   if (mode !== "play" || game.result) return;
+  if (!remote) online?.pause();
   mode = "paused";
   showOverlay("Pause", info.name, t("Weiterspielen", "Resume"));
 }
 
-function resume(): void {
+function resume(remote = false): void {
+  if (mode !== "paused") return;
+  if (remote && document.hidden) return online?.pause(); // hier schaut gerade niemand zu
+  if (!remote) online?.resume();
   unlockSound(); // Handys halten den Ton an, wenn man die Seite verlässt
   mode = "play";
   overlay.hidden = true;
@@ -174,7 +193,7 @@ function finish(): void {
 }
 
 function updateHud(): void {
-  const { scores, lives, middle } = game.hud;
+  const { scores, lives, middle, clock } = game.hud;
   const set = (el: HTMLElement, text: string) => {
     if (el.textContent !== text) el.textContent = text;
   };
@@ -184,19 +203,35 @@ function updateHud(): void {
     set(el, lives ? "♥".repeat(Math.max(0, lives[i as PlayerIndex])) : "");
     if (lives) el.setAttribute("aria-label", `${lives[i as PlayerIndex]} ${t("Leben", "lives")}`);
   }
-  set($(".middle"), middle);
+  set($(".clock"), clock ?? "");
+  set($(".middle .place"), online?.waiting && mode === "play" ? t("Warte auf das andere Gerät …", "Waiting for the other device …") : middle);
 }
 
 function step(): void {
   if (mode === "demo") {
     game.update([game.bot(0), game.bot(1)]);
     if (game.result && ++ended > 120) startDemo();
-  } else if (mode === "play") {
+  } else if (online) stepOnline(online);
+  else if (mode === "play") {
     const alone = players === 1;
     const second = alone ? (info.duel ? game.bot(1) : IDLE) : readInput(1, false);
     game.update([readInput(0, alone), second]);
     if (game.result && ++ended > 55) finish();
   }
+}
+
+function stepOnline(session: Session): void {
+  if (mode !== "play" || game.result) {
+    session.flush();
+    if (mode !== "play") return;
+    game.update([IDLE, IDLE]);
+    if (++ended > 55) finish();
+    return;
+  }
+  const inputs = session.next(readInput(0, true));
+  if (!inputs) return;
+  game.update(inputs);
+  session.verify(() => checksum(game.state!()));
 }
 
 function drawNoise(): void {
@@ -309,13 +344,14 @@ for (const el of document.querySelectorAll<HTMLAnchorElement | HTMLLinkElement>(
 let toastTimer = 0;
 function toast(text: string): void {
   const el = $("#toast");
+  // Ein offenes Fenster verdeckt alles außerhalb, auch den Hinweis.
+  (document.querySelector("dialog[open]") ?? document.body).append(el);
   el.textContent = text;
   el.classList.add("show");
   clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => el.classList.remove("show"), 2500);
 }
-$("#share").addEventListener("click", async () => {
-  const url = gameUrl(info);
+async function share(url: string): Promise<void> {
   try {
     if (navigator.share) return await navigator.share({ title: `${info.name} – Flimmerknuff`, url });
     await navigator.clipboard.writeText(url);
@@ -324,6 +360,31 @@ $("#share").addEventListener("click", async () => {
     // Abgebrochen ist in Ordnung; sonst den Link zum Kopieren anzeigen.
     if ((e as Error).name !== "AbortError") prompt(t("Link zum Spiel", "Link to the game"), url);
   }
+}
+$("#share").addEventListener("click", () => share(gameUrl(info)));
+
+const onlineEvents: OnlineEvents = {
+  start(session, seed) {
+    online = session;
+    play(2, seeded(seed));
+    toast(session.player === 0 ? t("Du bist Rot, links", "You are Red, on the left") : t("Du bist Blau, rechts", "You are Blue, on the right"));
+    if (document.hidden) pause();
+  },
+  pause: () => pause(true),
+  resume: () => resume(true),
+  lost(text) {
+    if (!online) return;
+    online = null;
+    // Ein fertiges Ergebnis bleibt stehen, nur „Noch mal“ geht nicht mehr.
+    const title = game.result?.title ?? t("Spiel beendet", "Game ended");
+    mode = "over";
+    showOverlay(title, text, "");
+  },
+  share,
+};
+$("#online").addEventListener("click", () => {
+  unlockSound();
+  invite(gameUrl(info), onlineEvents);
 });
 
 // Vollbild: iPhones können das nicht, dort bleiben die Knöpfe weg.
@@ -350,8 +411,14 @@ addEventListener("keydown", (e) => {
 });
 
 for (const b of document.querySelectorAll<HTMLElement>("[data-players]")) b.addEventListener("click", () => play(b.dataset.players === "2" ? 2 : 1));
-$("#pause").addEventListener("click", pause);
-$("#again").addEventListener("click", () => (mode === "paused" ? resume() : play(players)));
+$("#pause").addEventListener("click", () => pause());
+$("#again").addEventListener("click", () => {
+  if (mode === "paused") resume();
+  else if (online) {
+    online.again();
+    if (mode === "over") $("#overlay-text").textContent = t("Warte auf das andere Gerät …", "Waiting for the other device …");
+  } else play(players);
+});
 $("#leave").addEventListener("click", () => history.back());
 addEventListener("popstate", () => {
   if (mode !== "demo") leave();
@@ -381,6 +448,11 @@ applySound();
 toggle($("#preview"), previewOn);
 drawLabels();
 choose(info);
+const checkLink = () => mode === "demo" && info.online && checkInvitation(info.name, onlineEvents, unlockSound);
+checkLink();
+addEventListener("hashchange", checkLink);
+// Kommt die Seite aus dem Verlauf zurück, ist die Verbindung schon getrennt.
+addEventListener("pageshow", (e) => e.persisted && onlineEvents.lost(t("Die Verbindung zum anderen Gerät ist weg.", "The connection to the other device was lost.")));
 requestAnimationFrame((t) => {
   last = t;
   frame(t);

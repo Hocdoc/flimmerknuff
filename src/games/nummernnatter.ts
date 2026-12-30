@@ -7,8 +7,8 @@ export const COLS = 25;
 export const ROWS = 17;
 const OX = (W - COLS * CELL) / 2;
 const OY = (H - ROWS * CELL) / 2;
-/** Zu zweit: so viele gewonnene Runden entscheiden. */
-export const GOAL = 5;
+/** Zu zweit: so viele Leben hat jede Natter; jede verlorene Runde kostet eins. */
+export const LIVES = 5;
 /** Je Schwierigkeit: Bilder pro Schritt am Anfang, und ob der Rand tödlich ist oder auf die andere Seite führt. */
 const LEVELS = [
   { delay: 11, walls: false },
@@ -31,7 +31,9 @@ const same = (a: Cell, b: Cell) => a.x === b.x && a.y === b.y;
 
 export class Nummernnatter implements Game {
   result: GameResult | null = null;
+  /** Summe der gefressenen Nummern. */
   readonly score: [number, number] = [0, 0];
+  readonly lives: [number, number] = [LIVES, LIVES];
   snakes: Snake[] = [];
   /** Die nächste Nummer, 1 bis 9 der Reihe nach. */
   number = 1;
@@ -48,7 +50,7 @@ export class Nummernnatter implements Game {
 
   get hud(): Hud {
     const two = this.o.players === 2;
-    return { scores: [this.score[0], two ? this.score[1] : null], lives: null, middle: `${t("Nummer", "Number")} ${this.number}${two ? `, ${t("bis", "to")} ${GOAL}` : ""}` };
+    return { scores: [this.score[0], two ? this.score[1] : null], lives: two ? this.lives : null, middle: `${t("Nummer", "Number")} ${this.number}` };
   }
 
   private startRound(): void {
@@ -132,7 +134,7 @@ export class Nummernnatter implements Game {
 
   private eat(i: PlayerIndex): void {
     this.snakes[i]!.grow += this.number;
-    if (this.o.players === 1) this.score[0] += this.number;
+    this.score[i] += this.number;
     this.o.sound("pick");
     if (++this.number > 9) {
       this.number = 1;
@@ -149,16 +151,23 @@ export class Nummernnatter implements Game {
     if (this.o.players === 1) return this.end(t("Verknotet!", "Tangled up!"), "lose");
     // Stoßen beide zugleich an, zählt die Runde für niemanden.
     const [a, b] = this.snakes;
-    if (a!.dead !== b!.dead) this.score[a!.dead ? 1 : 0]++;
-    if (Math.max(...this.score) >= GOAL) {
-      this.result = duelResult(this.score, 2);
+    if (a!.dead !== b!.dead) this.lives[a!.dead ? 0 : 1]--;
+    if (Math.min(...this.lives) <= 0) {
+      this.result = this.duel();
       this.o.sound("win");
     } else this.startRound();
   }
 
+  /** Es siegt, wer länger überlebt; die Punkte stehen dabei. */
+  private duel(): GameResult {
+    const result = duelResult([LIVES - this.lives[1], LIVES - this.lives[0]], 2);
+    const [a, b] = this.score;
+    return { ...result, text: t(`${result.text} Runden, ${a} zu ${b} Punkte`, `${result.text} rounds, ${a} to ${b} points`) };
+  }
+
   private end(title: string, sound: "win" | "lose"): void {
     this.o.sound(sound);
-    if (this.o.players === 2) this.result = duelResult(this.score, 2);
+    if (this.o.players === 2) this.result = this.duel();
     else this.result = { title, text: `${this.score[0]} ${this.score[0] === 1 ? t("Punkt", "point") : t("Punkte", "points")}`, record: this.score[0] };
   }
 
