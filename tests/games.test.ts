@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { H, IDLE, W, type Game } from "../src/game";
+import { H, IDLE, W, type Game, type Skill } from "../src/game";
 import { GAMES, type GameId } from "../src/games";
-import { Kettenknall } from "../src/games/kettenknall";
+import { Kettenknall, MATCH } from "../src/games/kettenknall";
 import { COLS, Maehdrama, makeGarden, ROWS } from "../src/games/maehdrama";
 import { Mottenkugel } from "../src/games/mottenkugel";
-import { MAX_BULLETS, Querschlaeger } from "../src/games/querschlaeger";
+import { GOAL as ROUNDS, Nummernnatter } from "../src/games/nummernnatter";
+import { GOAL, MAX_BULLETS, Querschlaeger } from "../src/games/querschlaeger";
 
 function seeded(seed: number): () => number {
   return () => {
@@ -14,7 +15,7 @@ function seeded(seed: number): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-const options = (players: 1 | 2, seed = 1) => ({ players, sound: () => {}, random: seeded(seed) });
+const options = (players: 1 | 2, seed = 1, skill: Skill = 1) => ({ players, skill, sound: () => {}, random: seeded(seed) });
 
 /** Lässt Computerspieler spielen, bis das Spiel endet. Liefert die Zahl der Schritte. */
 function playOut(game: Game, maxTicks: number, check?: () => void): number {
@@ -27,18 +28,23 @@ function playOut(game: Game, maxTicks: number, check?: () => void): number {
 }
 
 describe("Computerspieler gegen Computerspieler", () => {
-  for (const id of ["querschlaeger", "kettenknall"] as GameId[]) {
-    it(`${id} endet mit genau einem Sieger bei 7 Punkten`, () => {
-      const info = GAMES.find((g) => g.id === id)!;
-      for (let seed = 1; seed <= 12; seed++) {
-        const game = info.create(options(2, seed));
-        const ticks = playOut(game, 60 * 60 * 10);
-        expect(game.result, `Runde ${seed} nach ${ticks} Schritten, ${game.hud.scores}`).not.toBeNull();
-        expect(Math.max(...(game.hud.scores as number[]))).toBe(7);
-        expect(Math.min(...(game.hud.scores as number[]))).toBeLessThan(7);
-      }
-    });
-  }
+  it("Querschläger endet mit genau einem Sieger bei 10 Treffern", () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const game = new Querschlaeger(options(2, seed));
+      const ticks = playOut(game, 60 * 60 * 10);
+      expect(game.result, `Runde ${seed} nach ${ticks} Schritten, ${game.score}`).not.toBeNull();
+      expect(Math.max(...game.score)).toBe(GOAL);
+      expect(Math.min(...game.score)).toBeLessThan(GOAL);
+    }
+  });
+  it("Kettenknall endet nach Ablauf der Zeit, und es fallen Treffer", () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const game = new Kettenknall(options(2, seed));
+      expect(playOut(game, MATCH * 3)).toBeGreaterThanOrEqual(MATCH);
+      expect(game.result).not.toBeNull();
+      expect(game.score[0] + game.score[1]).toBeGreaterThan(0);
+    }
+  });
 
   it("Mottenkugel und Mähdrama enden irgendwann und die Punkte stimmen mit dem Ergebnis überein", () => {
     for (const id of ["mottenkugel", "maehdrama"] as GameId[])
@@ -54,13 +60,48 @@ describe("Computerspieler gegen Computerspieler", () => {
 describe("Mottenkugel", () => {
   it("ist verloren, wenn die Motten unten ankommen, auch mit vollen Leben", () => {
     const game = new Mottenkugel({ ...options(1), random: () => 0.999 }); // kein Staub
-    playIdle(game, 60 * 300);
+    playIdle(game, 60 * 900);
     expect(game.result?.title).toBe("Die Motten sind da!");
     expect(game.lives[0]).toBe(3);
   });
 });
 
 describe("Schwierigkeit", () => {
+  it("macht den Computer in Querschläger von Stufe zu Stufe stärker", () => {
+    const wins = ([0, 1, 2] as const).map((skill) => {
+      let n = 0;
+      for (let seed = 1; seed <= 14; seed++) {
+        const game = new Querschlaeger(options(1, seed, skill));
+        for (let t = 0; t < 60 * 60 * 10 && !game.result; t++) game.update([simple(game, t), game.bot(1)]);
+        if (game.score[0] === GOAL) n++;
+      }
+      return n;
+    });
+    expect(wins[0]).toBeGreaterThan(wins[1]!);
+    expect(wins[1]).toBeGreaterThan(wins[2]!);
+  });
+  describe("macht Partien von Stufe zu Stufe kürzer", () => {
+    // Mottenkugel ohne Gegenwehr: der Computerspieler hält dort zu lange durch.
+    const runs = {
+      mottenkugel: (seed: number, skill: Skill) => {
+        const game = new Mottenkugel(options(1, seed, skill));
+        let t = 0;
+        for (; t < 60 * 900 && !game.result; t++) game.update([IDLE, IDLE]);
+        return t;
+      },
+      maehdrama: (seed: number, skill: Skill) => playOut(new Maehdrama(options(1, seed, skill)), 60 * 60 * 12),
+    };
+    for (const [id, run] of Object.entries(runs))
+      it(id, () => {
+        const ticks = ([0, 1, 2] as const).map((skill) => {
+          let sum = 0;
+          for (let seed = 1; seed <= 8; seed++) sum += run(seed, skill);
+          return sum;
+        });
+        expect(ticks[0]).toBeGreaterThan(ticks[1]!);
+        expect(ticks[1]).toBeGreaterThan(ticks[2]!);
+      });
+  });
   it("lässt den Computerspieler in Mottenkugel und Mähdrama mindestens die zweite Runde erreichen", () => {
     const best = { mottenkugel: 0, maehdrama: 0 };
     for (let seed = 1; seed <= 6; seed++) {
@@ -92,6 +133,17 @@ describe("Querschläger", () => {
     });
     expect(bounced).toBeGreaterThan(1);
   });
+  it("ist gegen den Computer für einfache Spielweise zu schaffen", () => {
+    // Läuft auf die Höhe des Gegners, schießt nur geradeaus, weicht nie aus.
+    let wins = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const game = new Querschlaeger(options(1, seed));
+      for (let t = 0; t < 60 * 60 * 10 && !game.result; t++) game.update([simple(game, t), game.bot(1)]);
+      if (game.score[0] === GOAL) wins++;
+    }
+    expect(wins).toBeGreaterThanOrEqual(12);
+    expect(wins).toBeLessThanOrEqual(34);
+  });
   it("schießt erst beim Loslassen", () => {
     const game = new Querschlaeger(options(2));
     const fire = { ...IDLE, fire: true };
@@ -99,6 +151,51 @@ describe("Querschläger", () => {
     expect(game.bullets).toHaveLength(0);
     game.update([IDLE, IDLE]);
     expect(game.bullets).toHaveLength(1);
+  });
+});
+
+describe("Nummernnatter", () => {
+  const run = (game: Game, input = IDLE, max = 2000) => {
+    for (let t = 0; t < max && !game.result; t++) game.update([input, IDLE]);
+  };
+  it("zählt 1 bis 9 der Reihe nach und wächst um die gefressene Nummer", () => {
+    const game = new Nummernnatter(options(1, 4));
+    let expected = 1;
+    let eaten = 0;
+    for (let t = 0; t < 60 * 240 && !game.result && eaten < 12; t++) {
+      const before = game.score[0];
+      game.update([game.bot(0), IDLE]);
+      if (game.score[0] === before) continue;
+      expect(game.score[0] - before).toBe(expected);
+      expected = (expected % 9) + 1;
+      eaten++;
+    }
+    expect(eaten).toBe(12);
+    const [snake] = game.snakes;
+    expect(snake!.body.length + snake!.grow).toBe(4 + game.score[0]);
+  });
+  it("endet an der Wand, nur auf Leicht geht es am anderen Rand weiter", () => {
+    const normal = new Nummernnatter(options(1));
+    run(normal);
+    expect(normal.result?.title).toBe("Verknotet!");
+    const easy = new Nummernnatter(options(1, 1, 0));
+    run(easy);
+    expect(easy.result).toBeNull();
+  });
+  it("lässt die Natter nicht auf der Stelle umkehren", () => {
+    const game = new Nummernnatter(options(1, 1, 0));
+    run(game, { ...IDLE, x: -1 }, 60);
+    expect(game.result).toBeNull();
+    expect(game.snakes[0]!.dir).toEqual([1, 0]);
+  });
+  it("endet zu zweit bei 5 gewonnenen Runden", () => {
+    for (let seed = 1; seed <= 2; seed++) {
+      const game = new Nummernnatter(options(2, seed, 2));
+      playOut(game, 60 * 60 * 15);
+      expect(Math.max(...game.score), `${game.score}`).toBe(ROUNDS);
+      expect(Math.min(...game.score)).toBeLessThan(ROUNDS);
+      expect(game.result?.record).toBeNull();
+    }
   });
 });
 
@@ -120,7 +217,7 @@ describe("Mähdrama", () => {
       const seen = new Set(["1,1"]);
       const queue: [number, number][] = [[1, 1]];
       for (const [x, y] of queue) {
-        const next = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [x + dx!, y + dy!] as [number, number]).filter(([a, b]) => wall[b]![a] === false);
+        const next = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [(x + dx! + COLS) % COLS, y + dy!] as [number, number]).filter(([a, b]) => wall[b]![a] === false);
         expect(next.length, `Sackgasse ${x},${y} bei ${seed}`).toBeGreaterThan(1);
         for (const n of next) if (!seen.has(`${n}`)) {
           seen.add(`${n}`);
@@ -132,6 +229,18 @@ describe("Mähdrama", () => {
       expect(wall.length).toBe(ROWS);
     }
   });
+  it("macht Maulwürfe durch eine Gießkanne fangbar", () => {
+    const game = new Maehdrama(options(1));
+    const [mower] = game.mowers;
+    const [mole] = game.moles;
+    Object.assign(mole!, { state: "walk", x: 1, y: 1, timer: 9999 });
+    Object.assign(mower!, { x: 1, y: 1, safe: 0 });
+    game.grass[1]![1] = false;
+    game.update([IDLE, IDLE]);
+    expect(game.score[0]).toBe(250);
+    expect(game.lives[0]).toBe(3);
+    expect(mole!.state).toBe("home");
+  });
   it("startet einen neuen Garten, sobald alles gemäht ist", () => {
     const game = new Maehdrama(options(1));
     for (const row of game.grass) row.fill(false);
@@ -140,6 +249,15 @@ describe("Mähdrama", () => {
     expect(game.grass.flat()).toContain(true);
   });
 });
+
+function simple(game: Querschlaeger, t: number) {
+  const [me, foe] = game.men;
+  const dy = foe.y - me.y;
+  // Feuer 12 Schritte halten, dann loslassen; dazwischen hinterherlaufen.
+  const phase = t % 50;
+  if (phase < 12 && (me.aiming || Math.abs(dy) < 12)) return { ...IDLE, fire: true };
+  return { ...IDLE, y: Math.abs(dy) < 5 ? 0 : Math.sign(dy) };
+}
 
 function playIdle(game: Game, ticks: number): void {
   for (let i = 0; i < ticks && !game.result; i++) game.update([IDLE, IDLE]);

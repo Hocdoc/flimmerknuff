@@ -63,6 +63,23 @@ export function rect(g: CanvasRenderingContext2D, color: string, x: number, y: n
   g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
 }
 
+const SHOT_LIGHT = ["#ffb39a", "#a9c8ff"] as const;
+
+/** Kugel in der Farbe ihres Schützen, mit Schweif. Rot ist rund, Blau eckig: so hilft auch die Form beim Unterscheiden. */
+export function drawShot(g: CanvasRenderingContext2D, b: { x: number; y: number; vx: number; vy: number; owner: 0 | 1 }): void {
+  for (let t = 4; t > 1; t--) rect(g, TEAM[b.owner], b.x - b.vx * t - 1, b.y - b.vy * t - 1, 2, 2);
+  if (b.owner === 0) {
+    rect(g, "#fffdf0", b.x - 4, b.y - 2, 8, 4);
+    rect(g, "#fffdf0", b.x - 2, b.y - 4, 4, 8);
+    rect(g, TEAM[0], b.x - 3, b.y - 2, 6, 4);
+    rect(g, TEAM[0], b.x - 2, b.y - 3, 4, 6);
+  } else {
+    rect(g, "#fffdf0", b.x - 4, b.y - 4, 8, 8);
+    rect(g, TEAM[1], b.x - 3, b.y - 3, 6, 6);
+  }
+  rect(g, SHOT_LIGHT[b.owner], b.x - 1, b.y - 1, 2, 2);
+}
+
 /** Kurzlebige Teilchen, nur Dekoration. */
 export class Particles {
   private list: { x: number; y: number; vx: number; vy: number; life: number; color: string }[] = [];

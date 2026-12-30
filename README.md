@@ -1,13 +1,14 @@
 # Flimmerknuff
 
-Vier Telespiele im Stil der ersten Spielkonsolen, für eine oder zwei Personen, am Computer und am Handy.
+Fünf Telespiele im Stil der ersten Spielkonsolen, für eine oder zwei Personen, am Computer und am Handy.
 
 | Spiel | Worum es geht | Zu zweit |
 | --- | --- | --- |
 | Mottenkugel | Ein Mottenschwarm kommt von oben immer näher | zusammen |
 | Querschläger | Cowboy-Duell mit abprallenden Kugeln | gegeneinander |
 | Kettenknall | Panzerduell zwischen Mauern, Granaten prallen ab | gegeneinander |
-| Mähdrama | Heckengarten mähen, Maulwürfen ausweichen | um die Wette |
+| Mähdrama | Heckengarten mähen, Maulwürfen ausweichen oder sie fangen | um die Wette |
+| Nummernnatter | Schlange frisst Nummern und wird länger | gegeneinander |
 
 Spielen: <https://hocdoc.github.io/flimmerknuff/>
 
@@ -35,6 +36,11 @@ einbauen, auch nicht in Titel oder Beschreibung der Seite.
 Schriften: Bagel Fat One und Familjen Grotesk, beide unter der SIL Open Font License 1.1, mit der Seite ausgeliefert.
 
 Die Lizenztexte liegen in `public/schriften-lizenzen.txt`.
+
+## Adressen und Vorschau
+
+Jedes Spiel hat eine eigene Seite, etwa `/mottenkugel/`, mit Titel, Text und Bild für geteilte Links. `vite.config.ts`
+erzeugt sie beim Bauen aus `src/games/index.ts`. Zu jedem Spiel gehört ein Bild `public/teilen/<id>.jpg`, 1200 × 630.
 
 ## Veröffentlichen
 

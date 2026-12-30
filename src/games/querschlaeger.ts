@@ -1,11 +1,18 @@
 import { clamp, duelResult, H, W, type Game, type GameOptions, type GameResult, type Hud, type PlayerIndex, type PlayerInput } from "../game";
-import { mirror, Particles, rect, Sprite, TEAM } from "../gfx";
+import { drawShot, mirror, Particles, rect, Sprite, TEAM } from "../gfx";
 
-export const GOAL = 7;
-const SPEED = 3.1;
-const BOUNCES = 5;
-export const MAX_BULLETS = 2;
-const MAX_ANGLE = Math.PI / 3;
+export const GOAL = 10;
+const SPEED = 2.6;
+const BOUNCES = 3;
+export const MAX_BULLETS = 1;
+/** Drei Schussrichtungen: schräg hoch, gerade, schräg runter. */
+const SLANT = Math.PI / 5;
+/** Computerspieler je Schwierigkeit: weicht aus, zielt richtig (Wahrscheinlichkeit), Pause zwischen Schüssen. */
+const BOTS = [
+  { dodge: 0.1, aim: 0.25, wait: 110 },
+  { dodge: 0.3, aim: 0.45, wait: 70 },
+  { dodge: 0.45, aim: 0.6, wait: 50 },
+] as const;
 /** Laufbereich je Seite (x von, x bis). */
 const ZONES = [
   [14, 108],
@@ -16,13 +23,13 @@ const TOP = 10;
 type Kind = "kaktus" | "fass" | "waggon" | "busch" | "fels";
 interface Obstacle { kind: Kind; x: number; y: number; w: number; h: number; vy: number }
 export interface Bullet { x: number; y: number; vx: number; vy: number; owner: PlayerIndex; bounces: number }
-interface Cowboy { x: number; y: number; aiming: boolean; angle: number; cooldown: number; down: number; step: number }
+interface Cowboy { x: number; y: number; aiming: boolean; aim: number; held: number; cooldown: number; down: number; step: number }
 
 const box = (kind: Kind, x: number, y: number, w: number, h: number, vy = 0): Obstacle => ({ kind, x, y, w, h, vy });
 const SCENES: { name: string; build: () => Obstacle[] }[] = [
   { name: "Kakteental", build: () => [box("kaktus", 132, 34, 14, 30), box("kaktus", 174, 80, 14, 30), box("kaktus", 132, 130, 14, 30), box("kaktus", 174, 178, 14, 30)] },
   { name: "Fasslager", build: () => [0, 1, 2, 3, 4, 5, 6, 7].map((i) => box("fass", i % 2 ? 164 : 142, 22 + i * 26, 14, 17)) },
-  { name: "Güterzug", build: () => [0, 1, 2].map((i) => box("waggon", 146, i * 90, 28, 58, 0.7)) },
+  { name: "Güterzug", build: () => [0, 1, 2].map((i) => box("waggon", 146, i * 90, 28, 44, 0.7)) },
   { name: "Buschwind", build: () => [box("busch", 126, 40, 16, 16, 1.1), box("fels", 148, 104, 24, 32), box("busch", 178, 180, 16, 16, -1.1)] },
 ];
 
@@ -49,14 +56,14 @@ export class Querschlaeger implements Game {
   bullets: Bullet[] = [];
   private obstacles: Obstacle[] = [];
   private scene = -1;
-  private men: [Cowboy, Cowboy];
+  readonly men: [Cowboy, Cowboy];
   private freeze = 0;
   private tick = 0;
   private fx = new Particles();
-  private brain = [0, 1].map(() => ({ wait: 60, plan: null as null | { angle: number; hold: number }, goalY: H / 2, goalX: 0 }));
+  private brain = [0, 1].map(() => ({ wait: 60, plan: null as null | { aim: number; hold: number }, dodge: true, seen: null as Bullet | null, goalY: H / 2, goalX: 0 }));
 
   constructor(private o: GameOptions) {
-    const man = (x: number): Cowboy => ({ x, y: H / 2, aiming: false, angle: 0, cooldown: 0, down: 0, step: 0 });
+    const man = (x: number): Cowboy => ({ x, y: H / 2, aiming: false, aim: 0, held: 0, cooldown: 0, down: 0, step: 0 });
     this.men = [man(50), man(W - 50)];
     this.nextScene();
   }
@@ -110,14 +117,18 @@ export class Querschlaeger implements Game {
     if (input.fire && m.cooldown === 0 && this.bullets.filter((b) => b.owner === i).length < MAX_BULLETS) {
       if (!m.aiming) {
         m.aiming = true;
-        m.angle = input.analog ? 0 : input.y * 0.6;
-      } else if (!input.analog) m.angle += input.y * 0.045;
-      if (input.analog) m.angle = input.y * MAX_ANGLE;
-      m.angle = clamp(m.angle, -MAX_ANGLE, MAX_ANGLE);
+        m.aim = 0;
+        m.held = 0;
+      }
+      const notch = Math.abs(input.y) > 0.35 ? Math.sign(input.y) : 0;
+      // Tasten schalten je Druck eine Richtung weiter; so bleibt sie beim Loslassen erhalten.
+      if (input.analog) m.aim = notch;
+      else if (notch !== m.held) m.aim = clamp(m.aim + notch, -1, 1);
+      m.held = notch;
     } else if (m.aiming) {
       m.aiming = false;
       m.cooldown = 22;
-      this.bullets.push(this.aimBullet(m, i, m.angle));
+      this.bullets.push(this.aimBullet(m, i, m.aim));
       this.o.sound("shoot");
     } else {
       const len = Math.max(1, Math.hypot(input.x, input.y));
@@ -128,7 +139,8 @@ export class Querschlaeger implements Game {
     }
   }
 
-  private aimBullet(m: Cowboy, owner: PlayerIndex, angle: number): Bullet {
+  private aimBullet(m: Cowboy, owner: PlayerIndex, aim: number): Bullet {
+    const angle = aim * SLANT;
     const side = owner === 0 ? 1 : -1;
     return { x: m.x + side * 7, y: m.y + 1, vx: Math.cos(angle) * SPEED * side, vy: Math.sin(angle) * SPEED, owner, bounces: 0 };
   }
@@ -159,7 +171,9 @@ export class Querschlaeger implements Game {
     };
     b.x += b.vx;
     const ox = inside();
-    if (ox || b.x < 3 || b.x > W - 3) {
+    // Links und rechts fliegen Kugeln aus dem Bild, nur Zaun, Boden und Hindernisse werfen sie zurück.
+    if (b.x < 3 || b.x > W - 3) return false;
+    if (ox) {
       b.x -= b.vx;
       b.vx *= -1;
       hit(ox);
@@ -186,6 +200,7 @@ export class Querschlaeger implements Game {
     const foe = this.men[1 - player]!;
     const mind = this.brain[player]!;
     const rnd = this.o.random;
+    const level = BOTS[this.o.skill];
     if (this.freeze > 0) {
       mind.plan = null;
       mind.wait = 30 + rnd() * 40;
@@ -193,30 +208,34 @@ export class Querschlaeger implements Game {
     }
     if (mind.plan) {
       const fire = mind.plan.hold-- > 0;
-      const y = mind.plan.angle / MAX_ANGLE;
+      const y = mind.plan.aim;
       if (!fire) {
         mind.plan = null;
-        mind.wait = 35 + rnd() * 60;
+        // Wer führt, lässt sich Zeit: so bleibt es spannend.
+        mind.wait = level.wait + rnd() * 70 + Math.max(0, this.score[player] - this.score[1 - player]!) * 12;
       }
       return { x: 0, y, fire, analog: true };
     }
     for (const b of this.bullets) {
       if (b.owner === player || Math.sign(me.x - b.x) !== Math.sign(b.vx)) continue;
+      if (mind.seen !== b) {
+        mind.seen = b;
+        mind.dodge = rnd() < level.dodge;
+      }
+      if (!mind.dodge) continue;
       const t = (me.x - b.x) / b.vx;
       const dy = b.y + b.vy * t - me.y;
-      if (t < 40 && Math.abs(dy) < 16) return { x: 0, y: me.y < 40 ? 1 : me.y > H - 40 ? -1 : dy > 0 ? -1 : 1, fire: false, analog: true };
+      if (t < 26 && Math.abs(dy) < 16) return { x: 0, y: me.y < 40 ? 1 : me.y > H - 40 ? -1 : dy > 0 ? -1 : 1, fire: false, analog: true };
     }
     if (--mind.wait <= 0 && this.bullets.filter((b) => b.owner === player).length < MAX_BULLETS) {
-      const good: number[] = [];
-      for (let a = -MAX_ANGLE; a <= MAX_ANGLE; a += MAX_ANGLE / 9) {
-        const b = this.aimBullet(me, player, a);
-        for (let t = 0; t < 130 && this.step(b, false); t++) if (this.touches(b, foe)) {
-          good.push(a);
-          break;
-        }
-      }
-      const angle = good.length ? good[Math.floor(rnd() * good.length)]! + (rnd() - 0.5) * 0.12 : (rnd() - 0.5) * 1.8;
-      mind.plan = { angle: clamp(angle, -MAX_ANGLE, MAX_ANGLE), hold: 14 };
+      // Der Computer rechnet höchstens einen Abpraller voraus und schießt öfter auch mal daneben.
+      const good = [-1, 0, 1].filter((aim) => {
+        const b = this.aimBullet(me, player, aim);
+        for (let t = 0; t < 130 && this.step(b, false) && b.bounces < 2; t++) if (this.touches(b, foe)) return true;
+        return false;
+      });
+      const aim = good.length && rnd() < level.aim ? good[Math.floor(rnd() * good.length)]! : Math.floor(rnd() * 3) - 1;
+      mind.plan = { aim, hold: 24 };
     }
     const [min, max] = ZONES[player];
     if (Math.abs(mind.goalY - me.y) < 4 || rnd() < 0.008) {
@@ -247,15 +266,12 @@ export class Querschlaeger implements Game {
         return;
       }
       if (m.aiming) {
-        const b = this.aimBullet(m, i as PlayerIndex, m.angle);
-        for (let t = 3; t < 13; t += 2) rect(g, TEAM[i]!, b.x + b.vx * t, b.y + b.vy * t, 2, 2);
+        const b = this.aimBullet(m, i as PlayerIndex, m.aim);
+        for (let t = 3; t < 25; t += 3) rect(g, TEAM[i]!, b.x + b.vx * t, b.y + b.vy * t, 2, 2);
       }
       STAND[i]![Math.floor(m.step / 7) % 2]!.draw(g, m.x, m.y, { flip });
     });
-    for (const b of this.bullets) {
-      rect(g, "#2a1420", b.x - 2, b.y - 2, 4, 4);
-      rect(g, "#fff3c4", b.x - 1, b.y - 1, 2, 2);
-    }
+    for (const b of this.bullets) drawShot(g, b);
     this.fx.draw(g);
   }
 
@@ -278,7 +294,7 @@ export class Querschlaeger implements Game {
       rect(g, "#5b3a4e", x, y, w, h);
       rect(g, "#83566d", x + 3, y + 3, w - 6, h - 6);
       for (let i = 9; i < h - 4; i += 9) rect(g, "#5b3a4e", x + 3, y + i, w - 6, 1);
-      rect(g, "#3b3450", x + w / 2 - 2, y + h, 4, 32);
+      rect(g, "#3b3450", x + w / 2 - 2, y + h, 4, 46);
     }
   }
 }

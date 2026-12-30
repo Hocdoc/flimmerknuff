@@ -17,8 +17,12 @@ export interface PlayerInput {
 
 export const IDLE: PlayerInput = { x: 0, y: 0, fire: false, analog: false };
 
+/** Schwierigkeit: 0 leicht, 1 normal, 2 schwer. In Duellen bestimmt sie nur die Stärke des Computers. */
+export type Skill = 0 | 1 | 2;
+
 export interface GameOptions {
   players: 1 | 2;
+  skill: Skill;
   sound: (name: SoundName) => void;
   random: () => number;
 }
@@ -56,6 +60,7 @@ export function angleTo(a: number, b: number): number {
 }
 
 export function duelResult(score: readonly [number, number], players: 1 | 2): GameResult {
+  if (score[0] === score[1]) return { title: "Unentschieden!", text: `${score[0]} zu ${score[1]}`, record: null };
   const redWins = score[0] > score[1];
   const title = players === 1 ? (redWins ? "Gewonnen!" : "Der Computer gewinnt") : redWins ? "Rot gewinnt!" : "Blau gewinnt!";
   return { title, text: `${score[0]} zu ${score[1]}`, record: null };

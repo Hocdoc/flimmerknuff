@@ -1,14 +1,24 @@
 import { clamp, H, W, type Game, type GameOptions, type GameResult, type Hud, type PlayerIndex, type PlayerInput } from "../game";
 import { mirror, Particles, rect, Sprite } from "../gfx";
 
-const COLS = 9;
+const COLS = 11;
 const ROWS = 5;
-const GAP_X = 24;
+const GAP_X = 22;
 const GAP_Y = 17;
 const PLAYER_Y = 223;
 /** Erreicht eine Motte diese Höhe, ist der Kleiderschrank verloren. */
 export const LOSE_Y = 212;
-const LAMP_TICKS = 200;
+/** Pro Bild rückt nur eine Motte weiter: je weniger übrig sind, desto schneller der Schwarm. */
+const STEP = 3;
+const DROP = 8;
+/** Je Schwierigkeit: Staubflocken zugleich, ihre Häufigkeit, ihr Tempo und wie viele Stufen tiefer der Schwarm beginnt. */
+const LEVELS = [
+  { dust: 2, rate: 0.002, fall: 1, lower: 0 },
+  { dust: 3, rate: 0.01, fall: 1.3, lower: 0 },
+  { dust: 5, rate: 0.025, fall: 1.9, lower: 2 },
+] as const;
+const BONUS_LIFE = 1500;
+const LAMP_POINTS = [50, 100, 150, 300];
 const PULLI_Y = 184;
 
 const FOLDED = mirror(["ww..a...", "www..a.b", "wwww..eb", ".wdww.bb", ".wwwwwbb", "..wdwwbb", "...wwwbb", "....w.bb", ".......b", ".......b"]);
@@ -34,7 +44,7 @@ const PULLI_COLORS = [
   { w: "#6b8fd6", s: "#f2e2ff" },
 ];
 
-interface Moth { col: number; row: number; kind: number }
+interface Moth { col: number; row: number; kind: number; x: number; y: number; flap: number }
 interface Shot { x: number; y: number; owner: PlayerIndex }
 
 export class Mottenkugel implements Game {
@@ -43,17 +53,15 @@ export class Mottenkugel implements Game {
   readonly lives: [number, number];
   level = 1;
   moths: Moth[] = [];
-  private swarm = { x: 0, y: 0, dir: 1 };
+  private swarm = { dir: 1, next: 0, drop: false };
   private shots: Shot[] = [];
   private dust: { x: number; y: number }[] = [];
   private pullis: { x: number; color: number; cells: boolean[][] }[] = [];
   private players: { x: number; cooldown: number; safe: number }[];
   private lamp: { x: number; dir: number } | null = null;
   private lampIn = 700;
-  /** Solange die Lampe leuchtet, flattern die Motten auf der Stelle. */
-  private dazzled = 0;
-  private tick = 0;
-  private lastBeat = 0;
+  private bonus = [false, false];
+  private beat = 0;
   private fx = new Particles();
 
   constructor(private o: GameOptions) {
@@ -68,24 +76,21 @@ export class Mottenkugel implements Game {
 
   private startLevel(): void {
     this.moths = [];
-    for (let row = 0; row < ROWS; row++) for (let col = 0; col < COLS; col++) this.moths.push({ row, col, kind: row === 0 ? 0 : row < 3 ? 1 : 2 });
-    this.swarm = { x: 40, y: 32 + Math.min(this.level - 1, 5) * 7, dir: 1 };
+    const top = 32 + Math.min(this.level - 1 + LEVELS[this.o.skill].lower, 5) * DROP;
+    for (let row = ROWS - 1; row >= 0; row--)
+      for (let col = 0; col < COLS; col++) this.moths.push({ row, col, kind: row === 0 ? 0 : row < 3 ? 1 : 2, x: 30 + col * GAP_X, y: top + row * GAP_Y, flap: 0 });
+    this.swarm = { dir: 1, next: 0, drop: false };
     this.shots = [];
     this.dust = [];
-    this.dazzled = 0;
     this.pullis = PULLI_COLORS.map((_, i) => ({ x: 28 + i * 81, color: i, cells: PULLI.map((r) => [...r].map((c) => c !== ".")) }));
   }
 
-  private pos(m: Moth): { x: number; y: number } {
-    return {
-      x: this.swarm.x + m.col * GAP_X,
-      y: this.swarm.y + m.row * GAP_Y + Math.sin(this.tick / 14 + m.col * 0.7) * 2,
-    };
-  }
-
-  private get speed(): number {
-    const gone = 1 - this.moths.length / (COLS * ROWS);
-    return (0.2 + this.level * 0.05) * (1 + gone * gone * 6);
+  private award(i: PlayerIndex, points: number): void {
+    this.score[i] += points;
+    if (this.bonus[i] || this.score[i] < BONUS_LIFE) return;
+    this.bonus[i] = true;
+    this.lives[i]++;
+    this.o.sound("win");
   }
 
   /** Knabbert ein Loch in einen Pullover. true, wenn dort noch Wolle war. */
@@ -107,7 +112,6 @@ export class Mottenkugel implements Game {
   update(inputs: readonly [PlayerInput, PlayerInput]): void {
     this.fx.update();
     if (this.result) return;
-    this.tick++;
     this.updatePlayers(inputs);
     this.updateShots();
     this.updateSwarm();
@@ -128,9 +132,9 @@ export class Mottenkugel implements Game {
       p.x = clamp(p.x + clamp(input.x * 1.4, -1, 1) * 2, 10, W - 10);
       if (p.safe > 0) p.safe--;
       if (p.cooldown > 0) p.cooldown--;
-      if (input.fire && p.cooldown === 0 && this.shots.filter((s) => s.owner === i).length < 2) {
+      if (input.fire && p.cooldown === 0 && !this.shots.some((s) => s.owner === i)) {
         this.shots.push({ x: p.x, y: PLAYER_Y - 6, owner: i as PlayerIndex });
-        p.cooldown = 20;
+        p.cooldown = 12;
         this.o.sound("shoot");
       }
     });
@@ -141,22 +145,24 @@ export class Mottenkugel implements Game {
       s.y -= 4;
       if (s.y < 0 || this.bite(s.x, s.y, 1)) return false;
       if (this.lamp && Math.abs(s.x - this.lamp.x) < 9 && Math.abs(s.y - 14) < 9) {
-        this.score[s.owner] += 100;
+        this.award(s.owner, LAMP_POINTS[Math.floor(this.o.random() * LAMP_POINTS.length)]!);
         this.fx.burst(this.lamp.x, 14, ["#ffe27a", "#ffffff"], 24, 2.4);
         this.lamp = null;
-        this.dazzled = LAMP_TICKS;
-        this.dust = [];
         this.o.sound("pick");
         return false;
       }
-      const i = this.moths.findIndex((m) => {
-        const p = this.pos(m);
-        return Math.abs(p.x - s.x) < 9 && Math.abs(p.y - s.y) < 7;
-      });
+      const speck = this.dust.findIndex((d) => Math.abs(d.x - s.x) < 4 && Math.abs(d.y - s.y) < 5);
+      if (speck >= 0) {
+        this.dust.splice(speck, 1);
+        this.fx.burst(s.x, s.y, ["#ffd9b8", "#ffffff"], 6, 1);
+        return false;
+      }
+      const i = this.moths.findIndex((m) => Math.abs(m.x - s.x) < 9 && Math.abs(m.y - s.y) < 7);
       if (i < 0) return true;
       const [moth] = this.moths.splice(i, 1);
+      if (i < this.swarm.next) this.swarm.next--;
       const kind = KINDS[moth!.kind]!;
-      this.score[s.owner] += kind.points;
+      this.award(s.owner, kind.points);
       this.fx.burst(s.x, s.y, [kind.colors.w, kind.colors.b]);
       this.o.sound("hit");
       return false;
@@ -164,37 +170,33 @@ export class Mottenkugel implements Game {
   }
 
   private updateSwarm(): void {
-    if (this.dazzled > 0) {
-      this.dazzled--;
-      return;
-    }
     if (this.moths.length === 0) return;
-    this.swarm.x += this.speed * this.swarm.dir;
-    const xs = this.moths.map((m) => this.pos(m).x);
-    if ((this.swarm.dir > 0 && Math.max(...xs) > W - 10) || (this.swarm.dir < 0 && Math.min(...xs) < 10)) {
-      this.swarm.dir *= -1;
-      this.swarm.y += 7;
-    }
-    if (this.tick - this.lastBeat > 34 / (0.6 + this.speed)) {
-      this.lastBeat = this.tick;
-      this.o.sound("tick");
-    }
-    for (const m of this.moths) {
-      const p = this.pos(m);
-      if (p.y > PULLI_Y - 6) for (let dx = -6; dx <= 6; dx += 3) this.bite(p.x + dx, p.y + 4, 3);
-      if (p.y + 5 >= LOSE_Y) return this.end("Die Motten sind da!");
-    }
-    if (this.dust.length < 2 + this.level && this.o.random() < 0.01 + this.level * 0.004) {
+    if (this.swarm.next >= this.moths.length) this.nextPass();
+    const m = this.moths[this.swarm.next]!;
+    m.x += STEP * this.swarm.dir;
+    if (this.swarm.drop) m.y += DROP;
+    m.flap = 1 - m.flap;
+    if (m.y > PULLI_Y - 6) for (let dx = -6; dx <= 6; dx += 3) this.bite(m.x + dx, m.y + 4, 3);
+    if (m.y + 5 >= LOSE_Y) return this.end("Die Motten sind da!");
+    this.swarm.next++;
+    if (this.dust.length < LEVELS[this.o.skill].dust + Math.floor(this.level / 4) && this.o.random() < LEVELS[this.o.skill].rate + this.level * 0.004) {
       const from = this.moths[Math.floor(this.o.random() * this.moths.length)]!;
       const lowest = this.moths.filter((m) => m.col === from.col).reduce((a, b) => (b.row > a.row ? b : a));
-      const p = this.pos(lowest);
-      this.dust.push({ x: p.x, y: p.y + 6 });
+      this.dust.push({ x: lowest.x, y: lowest.y + 6 });
     }
+  }
+
+  /** Alle sind einmal gerückt: am Rand geht es im nächsten Durchgang tiefer und zurück. */
+  private nextPass(): void {
+    const { dir } = this.swarm;
+    const edge = this.moths.some((m) => (dir > 0 ? m.x > W - 10 - STEP : m.x < 10 + STEP));
+    this.swarm = { dir: edge ? -dir : dir, next: 0, drop: edge };
+    if (this.moths.length > 5 || ++this.beat % 6 === 0) this.o.sound("tick");
   }
 
   private updateDust(): void {
     this.dust = this.dust.filter((d) => {
-      d.y += 1.3 + Math.min(this.level, 6) * 0.1;
+      d.y += LEVELS[this.o.skill].fall + Math.min(this.level, 20) * 0.12;
       if (d.y > H || this.bite(d.x, d.y, 2)) return false;
       const hit = this.players.findIndex((p, i) => this.lives[i as PlayerIndex] > 0 && p.safe === 0 && Math.abs(p.x - d.x) < 8 && Math.abs(PLAYER_Y - d.y) < 5);
       if (hit < 0) return true;
@@ -235,10 +237,8 @@ export class Mottenkugel implements Game {
       return { x: away, y: 0, fire: false, analog: true };
     }
     const flight = (y: number) => (PLAYER_Y - y) / 4;
-    const targets = this.moths.map((m) => {
-      const p = this.pos(m);
-      return { x: p.x + (this.dazzled ? 0 : this.speed * this.swarm.dir * flight(p.y)), y: p.y };
-    });
+    const speed = (STEP * this.swarm.dir) / this.moths.length;
+    const targets = this.moths.map((m) => ({ x: m.x + speed * flight(m.y), y: m.y }));
     const cost = (t: { x: number; y: number }) => Math.abs(t.x - me.x) - t.y * 0.8;
     const target = targets.reduce((a, b) => (cost(b) < cost(a) ? b : a));
     const dx = target.x - me.x;
@@ -246,9 +246,9 @@ export class Mottenkugel implements Game {
   }
 
   draw(g: CanvasRenderingContext2D): void {
-    rect(g, this.dazzled ? "#4a2f5e" : "#2f1a45", 0, 0, W, H);
+    rect(g, "#2f1a45", 0, 0, W, H);
     // Tapetenstreifen des Kleiderschranks
-    for (let x = 0; x < W; x += 40) rect(g, this.dazzled ? "#523668" : "#36204e", x, 0, 20, H);
+    for (let x = 0; x < W; x += 40) rect(g, "#36204e", x, 0, 20, H);
     rect(g, "#8a5a3a", 0, PLAYER_Y + 5, W, H);
     rect(g, "#a9764c", 0, PLAYER_Y + 5, W, 2);
     rect(g, "#c9b8dd", 0, PULLI_Y - 1, W, 1);
@@ -261,11 +261,7 @@ export class Mottenkugel implements Game {
       );
       for (const dx of [5, 15]) if (p.cells[1]![dx]) rect(g, "#f3ead0", p.x + dx, PULLI_Y - 3, 1, 5);
     });
-    const beat = Math.floor(this.tick / 12);
-    for (const m of this.moths) {
-      const p = this.pos(m);
-      KINDS[m.kind]!.sprites[(beat + m.col) % 2]!.draw(g, p.x, p.y);
-    }
+    for (const m of this.moths) KINDS[m.kind]!.sprites[m.flap]!.draw(g, m.x, m.y);
     if (this.lamp) LAMP.draw(g, this.lamp.x, 14);
     for (const s of this.shots) {
       rect(g, "#ffffff", s.x - 2, s.y - 1, 4, 2);

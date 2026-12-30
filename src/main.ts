@@ -1,7 +1,7 @@
 import "@fontsource/bagel-fat-one/latin.css";
 import "@fontsource-variable/familjen-grotesk/wght.css";
 import "./style.css";
-import { H, IDLE, W, type Game, type PlayerIndex } from "./game";
+import { H, IDLE, W, type Game, type PlayerIndex, type Skill } from "./game";
 import { GAMES, type GameInfo } from "./games";
 import { clearInput, listenKeys, listenPad, readInput } from "./input";
 import { playSound, setMuted, unlockSound } from "./sound";
@@ -35,19 +35,25 @@ const store = {
 type Mode = "demo" | "play" | "paused" | "over";
 let mode: Mode = "demo";
 let players: 1 | 2 = 1;
-let info: GameInfo = GAMES.find((x) => x.id === store.get("spiel")) ?? GAMES[0]!;
+/** Jedes Spiel hat eine eigene Adresse, etwa …/mottenkugel/. */
+const linked = GAMES.find((x) => x.id === location.pathname.split("/").at(-2));
+const root = new URL(linked ? "../" : "./", location.href);
+const gameUrl = (i: GameInfo) => new URL(`${i.id}/`, root).href;
+let info: GameInfo = linked ?? GAMES.find((x) => x.id === store.get("spiel")) ?? GAMES[0]!;
+const SKILLS = ["leicht", "normal", "schwer"] as const;
+let skill = Math.max(0, SKILLS.indexOf((store.get("stufe") ?? "normal") as (typeof SKILLS)[number])) as Skill;
 let game: Game;
 let previewOn = !calm.matches;
 /** Bilder Rauschen beim Umschalten des Senders. */
 let flicker = 0;
 let ended = 0;
 
-const recordKey = (i: GameInfo, p: number) => `rekord.${i.id}.${p}`;
+const recordKey = (i: GameInfo, p: number) => `rekord.${i.id}.${p}.${SKILLS[skill]}`;
 
 function startDemo(): void {
   mode = "demo";
   ended = 0;
-  game = info.create({ players: info.duel ? 2 : 1, sound: () => {}, random: Math.random });
+  game = info.create({ skill: 1, players: info.duel ? 2 : 1, sound: () => {}, random: Math.random });
   // Kurz vorspielen, damit auch das Standbild etwas zeigt.
   for (let i = 0; i < 200; i++) game.update([game.bot(0), game.bot(1)]);
   flicker = calm.matches ? 0 : 14;
@@ -61,6 +67,8 @@ function choose(next: GameInfo): void {
   $("#text").textContent = info.text;
   $("#stick").textContent = info.stick;
   $("#fire").textContent = info.fire;
+  $("#skill-label").textContent = info.duel ? "Stärke des Computers" : "Schwierigkeit";
+  for (const el of document.querySelectorAll<HTMLElement>("#fire, #fire-label, .fire")) el.hidden = !info.fire;
   $("[data-players='1'] span").textContent = info.one;
   $("[data-players='2'] span").textContent = info.two;
   canvas.setAttribute("aria-label", `Spielbild von ${info.name}`);
@@ -73,14 +81,14 @@ function showRecords(): void {
     const best = store.get(recordKey(info, p));
     return best ? [`${best} Punkte ${p === 1 ? "allein" : "zu zweit"}`] : [];
   });
-  $("#record").textContent = parts.length ? `Rekord: ${parts.join(", ")}` : "";
+  $("#record").textContent = parts.length ? `Rekord (${SKILLS[skill]}): ${parts.join(", ")}` : "";
 }
 
 function play(count: 1 | 2): void {
   players = count;
   unlockSound();
   clearInput();
-  game = info.create({ players, sound: playSound, random: Math.random });
+  game = info.create({ players, skill, sound: playSound, random: Math.random });
   if (mode === "demo") history.pushState({ playing: true }, "");
   mode = "play";
   ended = 0;
@@ -209,6 +217,8 @@ for (const item of GAMES) {
   input.checked = item === info;
   input.addEventListener("change", () => {
     choose(item);
+    history.replaceState(history.state, "", gameUrl(item));
+    document.title = `${item.name} – Flimmerknuff`;
     // Am Handy liegen die Startknöpfe sonst unter dem Bildrand.
     if ($(".info").getBoundingClientRect().bottom > innerHeight) $(".info .row").scrollIntoView({ block: "center", behavior: calm.matches ? "auto" : "smooth" });
   });
@@ -224,13 +234,13 @@ for (const item of GAMES) {
 
 /** Etiketten: Ausschnitte aus echten Spielbildern. */
 function drawLabels(): void {
-  const crop = { mottenkugel: [28, 22], querschlaeger: [32, 110], kettenknall: [10, 94], maehdrama: [100, 94] } as const;
+  const crop = { mottenkugel: [28, 22], querschlaeger: [32, 110], kettenknall: [10, 94], maehdrama: [100, 94], nummernnatter: [58, 110] } as const;
   const full = document.createElement("canvas");
   full.width = W;
   full.height = H;
   const f = full.getContext("2d")!;
   for (const item of GAMES) {
-    item.create({ players: 2, sound: () => {}, random: Math.random }).draw(f);
+    item.create({ skill: 1, players: 2, sound: () => {}, random: Math.random }).draw(f);
     const [x, y] = crop[item.id];
     $<HTMLCanvasElement>(`.cart.${item.id} canvas`).getContext("2d")!.drawImage(full, x, y, 120, 52, 0, 0, 120, 52);
   }
@@ -256,6 +266,54 @@ $("#sound").addEventListener("click", () => {
 $("#preview").addEventListener("click", () => {
   previewOn = !previewOn;
   toggle($("#preview"), previewOn);
+});
+
+for (const input of document.querySelectorAll<HTMLInputElement>("[name=stufe]")) {
+  input.checked = Number(input.value) === skill;
+  input.addEventListener("change", () => {
+    skill = Number(input.value) as Skill;
+    store.set("stufe", SKILLS[skill]);
+    showRecords();
+  });
+}
+
+// Beim Spielwechsel ändert sich die Adresse: relative Verweise vorher festschreiben.
+for (const el of document.querySelectorAll<HTMLAnchorElement | HTMLLinkElement>("a[href^='.'], link[rel='icon']")) el.href = el.href;
+
+$("#share").addEventListener("click", async () => {
+  const url = gameUrl(info);
+  try {
+    if (navigator.share) return await navigator.share({ title: `${info.name} – Flimmerknuff`, url });
+    await navigator.clipboard.writeText(url);
+    $("#share").textContent = "Link kopiert";
+    setTimeout(() => ($("#share").textContent = "Spiel teilen"), 2500);
+  } catch (e) {
+    // Abgebrochen ist in Ordnung; sonst den Link zum Kopieren anzeigen.
+    if ((e as Error).name !== "AbortError") prompt("Link zum Spiel", url);
+  }
+});
+
+// Vollbild: iPhones können das nicht, dort bleiben die Knöpfe weg.
+const fullButtons = document.querySelectorAll<HTMLElement>("button.fullscreen");
+function toggleFullscreen(): void {
+  if (!document.fullscreenEnabled) return;
+  const change = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen({ navigationUI: "hide" });
+  change.catch(() => {}); // abgelehnt: es bleibt, wie es ist
+}
+for (const el of document.querySelectorAll<HTMLElement>(".fullscreen")) el.hidden = !document.fullscreenEnabled;
+for (const b of fullButtons)
+  b.addEventListener("click", () => {
+    toggleFullscreen();
+    if (mode === "play") b.blur();
+  });
+document.addEventListener("fullscreenchange", () => {
+  const on = document.fullscreenElement !== null;
+  for (const b of fullButtons) toggle(b, on);
+  // Esc beendet im Browser zuerst das Vollbild; das Spiel soll dabei nicht weiterlaufen.
+  if (!on) pause();
+});
+addEventListener("keydown", (e) => {
+  if (e.code === "KeyF" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) toggleFullscreen();
 });
 
 for (const b of document.querySelectorAll<HTMLElement>("[data-players]")) b.addEventListener("click", () => play(b.dataset.players === "2" ? 2 : 1));
