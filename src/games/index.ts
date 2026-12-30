@@ -5,8 +5,9 @@ import { Maehdrama } from "./maehdrama";
 import { Mottenkugel } from "./mottenkugel";
 import { Nummernnatter } from "./nummernnatter";
 import { Querschlaeger } from "./querschlaeger";
+import { Rutschruepel } from "./rutschruepel";
 
-export type GameId = "mottenkugel" | "querschlaeger" | "kettenknall" | "maehdrama" | "nummernnatter";
+export type GameId = "mottenkugel" | "querschlaeger" | "kettenknall" | "maehdrama" | "nummernnatter" | "rutschruepel";
 
 export interface GameInfo {
   id: GameId;
@@ -85,5 +86,17 @@ export const GAMES: readonly GameInfo[] = [
     duel: false,
     records: [1],
     create: (o) => new Nummernnatter(o),
+  },
+  {
+    id: "rutschruepel",
+    name: "Rutschrüpel",
+    text: t("Zwei Pinguine, eine Eisscholle, kein Benehmen. Nimm Anlauf und rutsch den anderen auf dem Bauch ins Wasser, aber nicht selbst hinterher. Das Eis schmilzt vom Rand her, Risse warnen dich. Wer zuerst 5 Runden trocken bleibt, gewinnt.", "Two penguins, one ice floe, no manners. Take a run-up and belly-slide the other one into the water, but don't follow them in. The ice melts from the edges, and cracks warn you. First to stay dry for 5 rounds wins."),
+    one: t("Gegen den Computer", "Against the computer"),
+    two: t("Gegeneinander", "Against each other"),
+    stick: t("schlittern und zielen", "slither and aim"),
+    fire: t("halten für den Anlauf, loslassen zum Rutschen", "hold for the run-up, release to slide"),
+    duel: true,
+    records: [],
+    create: (o) => new Rutschruepel(o),
   },
 ];

@@ -6,6 +6,7 @@ import { COLS, Maehdrama, makeGarden, ROWS } from "../src/games/maehdrama";
 import { Mottenkugel } from "../src/games/mottenkugel";
 import { GOAL as ROUNDS, Nummernnatter } from "../src/games/nummernnatter";
 import { GOAL, MAX_BULLETS, Querschlaeger } from "../src/games/querschlaeger";
+import { GOAL as DRY, Rutschruepel } from "../src/games/rutschruepel";
 
 function seeded(seed: number): () => number {
   return () => {
@@ -262,3 +263,66 @@ function simple(game: Querschlaeger, t: number) {
 function playIdle(game: Game, ticks: number): void {
   for (let i = 0; i < ticks && !game.result; i++) game.update([IDLE, IDLE]);
 }
+
+describe("Rutschrüpel", () => {
+  const wait = (game: Game, ticks: number, input = IDLE) => {
+    for (let t = 0; t < ticks; t++) game.update([input, IDLE]);
+  };
+  /** Einfache Spielweise: läuft auf den Gegner zu, nimmt in der Nähe Anlauf, achtet nicht auf den Rand. */
+  const rowdy = (game: Rutschruepel, t: number) => {
+    const [me, foe] = game.penguins;
+    const d = Math.hypot(foe.x - me.x, foe.y - me.y);
+    return { x: (foe.x - me.x) / d, y: (foe.y - me.y) / d, fire: d < 90 && t % 60 < 30, analog: true };
+  };
+
+  it("endet mit genau einem Sieger bei 5 Runden", () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const game = new Rutschruepel(options(2, seed));
+      playOut(game, 60 * 60 * 10);
+      expect(game.result, `Partie ${seed}, ${game.score}`).not.toBeNull();
+      expect(Math.max(...game.score)).toBe(DRY);
+      expect(Math.min(...game.score)).toBeLessThan(DRY);
+    }
+  });
+  it("beginnt mit einer symmetrischen Scholle, die ganz schmilzt, und kürt fast immer einen Rundensieger", () => {
+    let points = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const game = new Rutschruepel(options(2, seed));
+      for (let y = 4; y < H; y += 8) for (let x = 4; x < W; x += 8) expect(game.iceLeft(x, y) > 0).toBe(game.iceLeft(W - x, H - y) > 0);
+      // Zwei Schlafmützen: Das Eis entscheidet innerhalb einer Runde.
+      wait(game, 60 * 32);
+      points += Math.min(1, game.score[0] + game.score[1]);
+    }
+    expect(points).toBeGreaterThanOrEqual(18);
+  });
+  it("rutscht erst beim Loslassen, mit langem Anlauf weiter", () => {
+    const reach = (hold: number) => {
+      const game = new Rutschruepel(options(2));
+      game.penguins[1].y = 60;
+      wait(game, 45);
+      wait(game, hold, { ...IDLE, fire: true });
+      const start = game.penguins[0].x;
+      expect(game.penguins[0].slide).toBe(0);
+      wait(game, 20);
+      return game.penguins[0].x - start;
+    };
+    expect(reach(3)).toBeGreaterThan(10);
+    expect(reach(40)).toBeGreaterThan(reach(3) * 1.5);
+  });
+  it("macht den Computer von Stufe zu Stufe stärker, auf Normal bleibt er schlagbar", () => {
+    const rounds = ([0, 1, 2] as const).map((skill) => {
+      let won = 0;
+      let all = 0;
+      for (let seed = 1; seed <= 30; seed++) {
+        const game = new Rutschruepel(options(1, seed, skill));
+        for (let t = 0; t < 60 * 60 * 10 && !game.result; t++) game.update([rowdy(game, t), game.bot(1)]);
+        won += game.score[0];
+        all += game.score[0] + game.score[1];
+      }
+      return won / all;
+    });
+    expect(rounds[0]).toBeGreaterThan(rounds[1]!);
+    expect(rounds[1]).toBeGreaterThan(rounds[2]!);
+    expect(rounds[1]).toBeGreaterThan(0.15);
+  });
+});
