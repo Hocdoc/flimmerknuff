@@ -510,7 +510,7 @@ footer details p {
   body:not([data-playing]) #app {
     grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
     column-gap: clamp(1.25rem, 4vw, 3rem);
-    grid-template-areas: "kopf kopf" "tv regal" "tv info" "tv hilfe" "fuss fuss";
+    grid-template-areas: "kopf kopf" "tv regal" "info regal" "hilfe regal" "fuss fuss";
     grid-template-rows: auto auto auto 1fr auto;
     align-items: start;
   }
@@ -519,8 +519,6 @@ footer details p {
   }
   body:not([data-playing]) .tv {
     grid-area: tv;
-    position: sticky;
-    top: 1.5rem;
   }
   .shelf {
     grid-area: regal;
@@ -831,7 +829,8 @@ button,
   }
 }
 
-@media (max-width: 34rem) {
+/* Schmale Handys und Handys im Querformat, wo links und rechts die Steuerung liegt */
+@media (max-width: 34rem), (orientation: landscape) and (max-height: 30rem) {
   .who {
     position: absolute;
     clip-path: inset(50%);

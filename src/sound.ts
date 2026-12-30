@@ -2,7 +2,7 @@ import type { GameId } from "./games";
 import { SONGS, Tune } from "./music";
 
 /** Alle Geräusche entstehen im Browser, es gibt keine Audiodateien. */
-export type SoundName = "shoot" | "bounce" | "hit" | "boom" | "tick" | "mow" | "pick" | "water" | "turn" | "slide" | "splash" | "burn" | "whistle" | "moo" | "firework" | "plop" | "splat" | "clink" | "shatter" | "triumph" | "defeat" | "win" | "lose" | MothSound;
+export type SoundName = "shoot" | "bounce" | "hit" | "boom" | "tick" | "mow" | "pick" | "water" | "turn" | "slide" | "splash" | "burn" | "whistle" | "moo" | "firework" | "plop" | "splat" | "clink" | "shatter" | "clang" | "flap" | "croak" | "zap" | "triumph" | "defeat" | "win" | "lose" | MothSound;
 /** Klänge von Mottenkugel. */
 type MothSound = "throw" | "moth" | "wool" | "puff" | "lamp" | "dusted" | "life" | "march1" | "march2" | "march3" | "march4";
 
@@ -152,6 +152,20 @@ const SOUNDS: Record<SoundName, () => void> = {
     filteredNoise("highpass", 3200, 6000, 0.12, 0.09);
     for (let i = 0; i < 4; i++) tone("sine", (2100 + i * 640) * v, (2000 + i * 560) * v, 0.1, 0.035, i * 0.025);
   },
+  // Bratpfanne
+  clang: () => {
+    const v = vary(0.08);
+    for (const [f, vol, len] of [[410, 0.09, 0.3], [667, 0.06, 0.24], [1130, 0.04, 0.16]] as const) tone("triangle", f * v, f * v * 0.98, len, vol);
+  },
+  flap: () => {
+    filteredNoise("bandpass", 700 * vary(0.2), 1500, 0.07, 0.12);
+    tone("triangle", 230, 330, 0.05, 0.05);
+  },
+  croak: () => {
+    const v = vary(0.1);
+    for (const at of [0, 0.07]) tone("sawtooth", 150 * v, 105 * v, 0.06, 0.06, at);
+  },
+  zap: () => tone("square", 980 * vary(0.05), 220, 0.09, 0.09),
   firework: () => {
     const v = vary(0.15);
     filteredNoise("lowpass", 1800 * v, 120, 0.45, 0.13);

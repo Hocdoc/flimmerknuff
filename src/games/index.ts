@@ -1,16 +1,23 @@
 import { t } from "../i18n";
 import type { Game, GameOptions } from "../game";
+import { Dachschaden } from "./dachschaden";
+import { Flatterzank } from "./flatterzank";
 import { Kettenknall } from "./kettenknall";
+import { Knoedelkanone } from "./knoedelkanone";
 import { Krapfenkrach } from "./krapfenkrach";
+import { Kroetenwanderung } from "./kroetenwanderung";
 import { Maehdrama } from "./maehdrama";
 import { Mondmoebel } from "./mondmoebel";
 import { Mottenkugel } from "./mottenkugel";
 import { Nummernnatter } from "./nummernnatter";
 import { Porzellanpanik } from "./porzellanpanik";
 import { Querschlaeger } from "./querschlaeger";
+import { Rasenrowdys } from "./rasenrowdys";
 import { Rutschruepel } from "./rutschruepel";
+import { Watschentennis } from "./watschentennis";
+import { Weltraumschrott } from "./weltraumschrott";
 
-export type GameId = "mottenkugel" | "querschlaeger" | "kettenknall" | "maehdrama" | "nummernnatter" | "rutschruepel" | "mondmoebel" | "krapfenkrach" | "porzellanpanik";
+export type GameId = "mottenkugel" | "querschlaeger" | "kettenknall" | "maehdrama" | "nummernnatter" | "rutschruepel" | "mondmoebel" | "krapfenkrach" | "porzellanpanik" | "knoedelkanone" | "rasenrowdys" | "flatterzank" | "kroetenwanderung" | "dachschaden" | "watschentennis" | "weltraumschrott";
 
 export interface GameInfo {
   id: GameId;
@@ -140,5 +147,89 @@ export const GAMES: readonly GameInfo[] = [
     duel: false,
     records: [1, 2],
     create: (o) => new Porzellanpanik(o),
+  },
+  {
+    id: "knoedelkanone",
+    name: "Knödelkanone",
+    text: t("Zwei Burgen, ein Berg dazwischen und Kanonen voller Knödel. Reihum Winkel und Kraft wählen und dabei auf den Wind achten. Jeder Treffer reißt Löcher in Berg und Burg. Riesenknödel graben tiefer, Dreierlei teilt sich im Flug. Nach drei Schäden fällt die Burg, wer zuerst 3 Runden hat, gewinnt.", "Two castles, a mountain in between, and cannons full of dumplings. Take turns choosing angle and power, and mind the wind. Every hit tears holes in mountain and castle. Giant dumplings dig deeper, triples split in flight. A castle falls after three points of damage, first to 3 rounds wins."),
+    one: t("Gegen den Computer", "Against the computer"),
+    two: t("Gegeneinander", "Against each other"),
+    stick: t("hoch und runter: Winkel der Kanone", "up and down: angle of the cannon"),
+    fire: t("halten zum Laden, loslassen zum Schießen", "hold to charge, release to shoot"),
+    duel: true,
+    records: [],
+    create: (o) => new Knoedelkanone(o),
+  },
+  {
+    id: "rasenrowdys",
+    name: "Rasenrowdys",
+    text: t("Zwei Aufsitzmäher rasen vier Runden durch den Garten. Im hohen Gras wird es zäh, auf Ölpfützen drehst du dich im Kreis, Kanister bringen einen Turbo mehr. Rempeln ist erlaubt. Wer zuerst 3 Rennen auf den fünf Strecken gewinnt, ist Rasenkönig.", "Two ride-on mowers race four laps around the garden. Tall grass slows you down, oil puddles spin you around, and gas cans add another turbo. Bumping is allowed. First to win 3 races on the five tracks rules the lawn."),
+    one: t("Gegen den Computer", "Against the computer"),
+    two: t("Gegeneinander", "Against each other"),
+    stick: t("lenken; hoch gibt Gas, runter bremst; mit Stick einfach in Fahrtrichtung ziehen", "steer; up is gas, down is brake; with a stick, just point where you want to go"),
+    fire: t("Turbo zünden", "fire the turbo"),
+    duel: true,
+    records: [],
+    create: (o) => new Rasenrowdys(o),
+  },
+  {
+    id: "flatterzank",
+    name: "Flatterzank",
+    text: t("Nachts fallen Krähen in den Hühnerstall ein. Flattere über sie und lande ihnen auf dem Kopf, denn wer höher ist, gewinnt. Sammle ihre Eier ein, bevor daraus noch flinkere Krähen schlüpfen. Und fall nicht in den Teich, dort wartet der Hecht.", "Crows raid the henhouse at night. Flutter above them and land on their heads, because whoever is higher wins. Collect their eggs before even quicker crows hatch. And don't fall into the pond, the pike is waiting."),
+    one: t("Allein gegen die Krähen", "Alone against the crows"),
+    two: t("Zusammen, Zanken erlaubt", "Together, squabbling allowed"),
+    stick: t("nach links und rechts fliegen", "fly left and right"),
+    fire: t("flattern, jeder Druck ein Flügelschlag", "flutter, one wingbeat per press"),
+    duel: false,
+    records: [1, 2],
+    create: (o) => new Flatterzank(o),
+  },
+  {
+    id: "kroetenwanderung",
+    name: "Krötenwanderung",
+    text: t("Bring deine Kröten über die Straße und den Bach in ihre Teiche. Auf der Straße zählt jede Lücke, auf dem Wasser tragen dich Stämme, Boote und Seerosen, die manchmal abtauchen. Die Fliege im Teich bringt Extrapunkte, 3000 Punkte ein Extraleben.", "Get your toads across the road and the stream into their ponds. On the road every gap counts, on the water you ride logs, boats and lily pads that sometimes dive. The fly in a pond gives bonus points, 3000 points an extra life."),
+    one: t("Allein über die Straße", "Alone across the road"),
+    two: t("Um die Wette", "Race each other"),
+    stick: t("in vier Richtungen hüpfen", "hop in four directions"),
+    fire: t("Weitsprung über zwei Felder", "long jump over two squares"),
+    duel: false,
+    records: [1, 2],
+    create: (o) => new Kroetenwanderung(o),
+  },
+  {
+    id: "dachschaden",
+    name: "Dachschaden",
+    text: t("Oben klafft ein Loch im Dach, und davor sitzt ein Marder, der Regentonnen herunterrollt. Klettere die Leitern hinauf, spring über die Tonnen und flick das Loch, bevor der Zeitbonus schmilzt. Mit dem Besen fegst du Tonnen einfach weg.", "There's a hole in the roof, and a marten guards it by rolling rain barrels down. Climb the ladders, jump the barrels and patch the hole before the time bonus melts away. With the broom you simply sweep barrels aside."),
+    one: t("Allein aufs Dach", "Alone on the roof"),
+    two: t("Um die Wette nach oben", "Race to the top"),
+    stick: t("laufen; hoch und runter klettert auf Leitern", "walk; up and down climbs ladders"),
+    fire: t("springen", "jump"),
+    duel: false,
+    records: [1, 2],
+    create: (o) => new Dachschaden(o),
+  },
+  {
+    id: "watschentennis",
+    name: "Watschentennis",
+    text: t("Zwei Bratpfannen, ein Spiegelei. Schlag es dem anderen um die Ohren, am Pfannenrand fliegt es schräger weg, mit einer Watsche viel schneller. Auf dem Tisch warten große Pfannen, ein zweites Ei und Pfeffer. Wer zuerst 7 Punkte hat, gewinnt.", "Two frying pans, one fried egg. Whack it past the other cook. It flies off at an angle from the edge of the pan, and much faster with a slap. Big pans, a second egg and pepper are waiting on the table. First to 7 points wins."),
+    one: t("Gegen den Computer", "Against the computer"),
+    two: t("Gegeneinander", "Against each other"),
+    stick: t("Pfanne bewegen, auch ein Stück nach vorn", "move the pan, a little way forward too"),
+    fire: t("Watsche: kurz vor dem Treffer drücken", "slap: press just before you hit"),
+    duel: true,
+    records: [],
+    create: (o) => new Watschentennis(o),
+  },
+  {
+    id: "weltraumschrott",
+    name: "Weltraumschrott",
+    text: t("Die Müllabfuhr räumt im All auf. Kühlschränke und Satelliten zerfallen in Fernseher und Reifen, die in Dosen und Schrauben. Der Bildrand führt auf die andere Seite. Schild, Fächerschuss und Magnet helfen, der Schrottpirat nicht. 5000 Punkte bringen ein Extraleben.", "The garbage crew cleans up space. Fridges and satellites break into TVs and tires, and those into cans and screws. The edge of the screen leads to the other side. Shield, fan shot and magnet help, the scrap pirate doesn't. 5000 points give an extra life."),
+    one: t("Allein im All", "Alone in space"),
+    two: t("Zusammen aufräumen", "Clean up together"),
+    stick: t("drehen; hoch gibt Schub, runter bremst; mit Stick in Flugrichtung ziehen", "turn; up is thrust, down is brake; with a stick, point where you want to fly"),
+    fire: t("schießen", "shoot"),
+    duel: false,
+    records: [1, 2],
+    create: (o) => new Weltraumschrott(o),
   },
 ];

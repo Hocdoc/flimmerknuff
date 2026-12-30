@@ -361,7 +361,7 @@ for (const item of GAMES) {
 
 /** Etiketten: Ausschnitte aus echten Spielbildern. */
 function drawLabels(): void {
-  const crop = { mottenkugel: [28, 22], querschlaeger: [32, 110], kettenknall: [10, 94], maehdrama: [100, 94], nummernnatter: [58, 110], rutschruepel: [62, 92], mondmoebel: [100, 2], krapfenkrach: [10, 10], porzellanpanik: [100, 34] } as const;
+  const crop = { mottenkugel: [28, 22], querschlaeger: [32, 110], kettenknall: [10, 94], maehdrama: [100, 94], nummernnatter: [58, 110], rutschruepel: [62, 92], mondmoebel: [100, 2], krapfenkrach: [10, 10], porzellanpanik: [100, 34], knoedelkanone: [0, 150], rasenrowdys: [100, 6], flatterzank: [60, 124], kroetenwanderung: [40, 188], dachschaden: [0, 40], watschentennis: [0, 90], weltraumschrott: [100, 94] } as const;
   const full = document.createElement("canvas");
   full.width = W;
   full.height = H;
@@ -530,7 +530,7 @@ useTouch(matchMedia("(pointer: coarse)").matches);
 addEventListener("pointerdown", (e) => e.pointerType === "touch" && useTouch(true), true);
 
 if (english) {
-  if (!linked) document.title = "Flimmerknuff: nine retro video games for one or two players";
+  if (!linked) document.title = "Flimmerknuff: sixteen retro video games for one or two players";
   $(".hud .fullscreen").setAttribute("aria-label", "Fullscreen");
   $("#quit").setAttribute("aria-label", "All games");
 }

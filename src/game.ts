@@ -72,3 +72,10 @@ export function duelResult(score: readonly [number, number], players: 1 | 2): Ga
   const title = players === 1 ? (redWins ? t("Gewonnen!", "You win!") : t("Der Computer gewinnt", "The computer wins")) : redWins ? t("Rot gewinnt!", "Red wins!") : t("Blau gewinnt!", "Blue wins!");
   return { title, text: t(`${score[0]} zu ${score[1]}`, `${score[0]} to ${score[1]}`), record: null };
 }
+
+/** Ergebnis der Spiele auf Punkte: allein, gemeinsam oder um die Wette. reached: wie weit es ging, etwa „bis Welle 4“. */
+export function pointsResult(title: string, score: readonly [number, number], players: 1 | 2, reached: string): GameResult {
+  const [a, b] = score;
+  const text = players === 2 ? t(`Rot ${a}, Blau ${b}: zusammen ${a + b} Punkte`, `Red ${a}, Blue ${b}: ${a + b} points together`) : t(`${a} Punkte ${reached}`, `${a} points, ${reached}`);
+  return { title, text, record: a + b };
+}

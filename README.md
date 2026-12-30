@@ -1,6 +1,6 @@
 # Flimmerknuff
 
-Neun Telespiele im Stil der ersten Spielkonsolen, für eine oder zwei Personen, am Computer und am Handy.
+Sechzehn Telespiele im Stil der ersten Spielkonsolen, für eine oder zwei Personen, am Computer und am Handy.
 
 | Spiel | Worum es geht | Zu zweit |
 | --- | --- | --- |
@@ -13,6 +13,13 @@ Neun Telespiele im Stil der ersten Spielkonsolen, für eine oder zwei Personen, 
 | Mondmöbel | Möbel mit wenig Sprit sanft auf dem Mond absetzen | um die Wette |
 | Krapfenkrach | Bäcker legen Krapfen, die Marmelade in Kreuzform verspritzen | gegeneinander |
 | Porzellanpanik | Mit Tablett und Flummi den Geschirrschrank abräumen | zusammen |
+| Knödelkanone | Burgen beschießen sich reihum über einen Berg hinweg | gegeneinander |
+| Rasenrowdys | Aufsitzmäher im Rennen auf fünf Strecken | gegeneinander |
+| Flatterzank | Hühner flattern Krähen auf den Kopf und sammeln Eier | zusammen |
+| Krötenwanderung | Kröten über Straße und Bach in ihre Teiche bringen | um die Wette |
+| Dachschaden | Dächer hinaufklettern, Regentonnen überspringen, Loch flicken | um die Wette |
+| Watschentennis | Zwei Bratpfannen schlagen ein Spiegelei hin und her | gegeneinander |
+| Weltraumschrott | Schrott im All zerkleinern, bis nichts mehr übrig ist | zusammen |
 
 Spielen: <https://hocdoc.github.io/flimmerknuff/>
 

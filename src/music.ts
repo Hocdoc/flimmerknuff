@@ -85,6 +85,48 @@ export const SONGS: Record<GameId, Song> = {
     a: "a-5-3-5- a-6-4-6- b-7-4-7- c-7-5-7- c-a-6-a- b-6-4-6- b-7-5-7- a---5---",
     b: "c-b-a--- d-c-a-6- d-c-b-7- e-d-c-7- c-d-c-a- d-c-b-6- 7-5-7-b- a-------",
   },
+  knoedelkanone: {
+    name: t("Jause auf der Alm", "Mountain Snack"),
+    bpm: 124, root: 53, scale: "dur", chords: "14511451", bass: "r...f...r...f...", drums: "k.h.s.h.k.h.s.h.",
+    a: "5-3-1-5- 6-4-1-4- 7-5-2-4- 3-5-1--- 5-a-c-a- 6-a-d-c- b-7-5-7- a-------",
+    b: "c--bc-e- d--ca-6- b--ab-d- c-b-a-5- c--bc-e- d-c-a-6- 7-a-b-7- a-------",
+  },
+  rasenrowdys: {
+    name: t("Vollgas im Vorgarten", "Front Yard Full Throttle"),
+    bpm: 156, root: 52, scale: "dur", chords: "11441541", bass: "r.r.f.f.o.o.f.f.", drums: "k.hhs.h.k.khs.hs",
+    a: "1-3-5-6- a-6-5-3- 4-6-a-b- a-6-4--- 5-3-1-3- 5-7-b-7- a-6-4-6- 5---1---",
+    b: "c-cbc-a- c-e-c-a- d-ddd-c- a-6-4-6- e-c-a-c- b-d-b-7- a-b-d-c- a-------",
+  },
+  flatterzank: {
+    name: t("Unruhe im Hühnerstall", "Henhouse Havoc"),
+    bpm: 128, root: 55, scale: "moll", chords: "17651765", bass: "r..rr..rf..fo...", drums: "k..hs.h.k.k.s..h",
+    a: "5-.5a-b- 7-a-b-4- a-6-a-c- b-a-7-5- 5-.5a-c- d-b-7-b- c-a-6-a- b---7---",
+    b: "e-d-c-a- b-d-b-7- a-c-a-6- 7-5-2--- e-c-e-c- d-b-d-b- c-a-c-a- b-7-5---",
+  },
+  kroetenwanderung: {
+    name: t("Spaziergang der Kröten", "Toads on Tour"),
+    bpm: 120, root: 58, scale: "dur", chords: "16251625", bass: "r...o...r...f.o.", drums: "k.h.s.hhk.h.s.h.",
+    a: "1.3.5-3. 6.5.3-1. 2.4.6-4. 5.4.2--- 1.3.5-a. c.b.a-6. 4.6.b-6. 7---5---",
+    b: "e-c.a-c. a-6.3-6. b-6.4-6. 7-5.2--- e-g.e-c. c-e.c-a. d-b.6-b. b-7.5---",
+  },
+  dachschaden: {
+    name: t("Über den Dächern", "Above the Rooftops"),
+    bpm: 134, root: 50, scale: "moll", chords: "11416751", bass: "r.r.o.r.r.r.o.f.", drums: "k.hhs.h.k.hhs.hh",
+    a: "1-5-3-5- 1-5-a-5- 4-a-6-a- 5-3-1--- 6-a-c-a- 7-b-d-b- b-7-5-7- a-------",
+    b: "c-a-c-e- e-d-c--- d-c-a-6- a-5-3--- c-b-a-6- d-c-b-7- 7-a-b-d- a-------",
+  },
+  watschentennis: {
+    name: t("Pfannentanz", "Frying Pan Dance"),
+    bpm: 138, root: 57, scale: "dorisch", chords: "14147451", bass: "r.o.r..or.o.f.fo", drums: "k.h.s.hkk.h.s.hh",
+    a: "1.1.5-6. 4.4.a-6. 5.5.3-5. 6---4--- 7-b-d-b- a-d-a-6- b-7-5-7- a---5---",
+    b: "a-c-e-c- d-a-6-a- c-e-c-a- d---a--- d-b-7-b- a-6-4-6- 5-7-b-d- a-------",
+  },
+  weltraumschrott: {
+    name: t("Müllabfuhr im Orbit", "Orbital Garbage Run"),
+    bpm: 108, root: 54, scale: "moll", chords: "16164455", bass: "r..r..r.o..r..f.", drums: "k...s..hk.k.s...",
+    a: "1---5--- 6---a--- c-b-a-5- 6---3--- 4---6--- d---a--- b---7--- 5---7---",
+    b: "e---c--- c---a-6- a-c-e-c- a---6--- d-c-a-6- a---d--- 7-a-b-d- b---7---",
+  },
 };
 
 export const compact = (melody: string) => melody.replaceAll(" ", "");
