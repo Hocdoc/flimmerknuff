@@ -45,10 +45,10 @@ export const GAMES: readonly GameInfo[] = [
   {
     id: "querschlaeger",
     name: "Querschläger",
-    text: t("Zwei Cowboys, eine Wüste, jeder hat nur eine Kugel in der Luft. Sie prallt an Zaun, Boden und Hindernissen ab und trägt die Farbe des Schützen. Die eigene tut dir nichts. In der Mitte liegen Kisten mit Stern, Fächerschuss oder Stiefeln. Vorsicht vor Pulverfässern und dem Zug! Wer zuerst 10 Punkte hat, gewinnt.", "Two cowboys, one desert, and only one bullet each in the air. It bounces off the fence, the ground and obstacles and has its shooter's color. Your own can't hurt you. Crates in the middle hold a star, a fan shot or boots. Watch out for powder kegs and the train! First to 10 points wins."),
+    text: t("Zwei Cowboys, eine Wüste, jeder hat nur eine Kugel in der Luft. Sie prallt an Zaun, Boden und Hindernissen ab und trägt die Farbe des Schützen. Die eigene tut dir nichts. 16 Schauplätze, in der Mitte Kisten mit Stern, Fächerschuss, Dynamit und mehr. Vorsicht vor Pulverfässern und Zügen! Wer zuerst 10 Punkte hat, gewinnt.", "Two cowboys, one desert, and only one bullet each in the air. It bounces off the fence, the ground and obstacles and has its shooter's color. Your own can't hurt you. 16 places, with crates in the middle holding a star, a fan shot, dynamite and more. Watch out for powder kegs and trains! First to 10 points wins."),
     one: t("Gegen den Computer", "Against the computer"),
     two: t("Gegeneinander", "Against each other"),
-    stick: t("überall hinlaufen; bei gedrücktem Feuer zielen und umdrehen", "walk anywhere; while holding fire, aim and turn around"),
+    stick: t("überall hinlaufen; bei gedrücktem Feuer umdrehen und in alle Richtungen zielen (Tasten: zweimal hoch heißt senkrecht)", "walk anywhere; while holding fire, turn and aim in any direction (keys: up twice aims straight up)"),
     fire: t("halten zum Zielen, loslassen zum Schießen", "hold to aim, release to shoot"),
     duel: true,
     records: [],

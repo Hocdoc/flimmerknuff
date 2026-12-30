@@ -1,5 +1,6 @@
 import { t } from "../i18n";
 import { clamp, H, W, type Game, type GameOptions, type GameResult, type Hud, type PlayerIndex, type PlayerInput } from "../game";
+import { big } from "../finale";
 import { Particles, rect, Sprite, TEAM } from "../gfx";
 
 /** Je Schwierigkeit: Schwerkraft, Sprit und höchstes Tempo beim Aufsetzen. */
@@ -246,7 +247,6 @@ export class Mondmoebel implements Game {
 
   private end(): void {
     const total = this.score[0] + this.score[1];
-    this.o.sound("lose");
     const text = this.o.players === 2 ? t(`Rot ${this.score[0]}, Blau ${this.score[1]}: zusammen ${total} Punkte`, `Red ${this.score[0]}, Blue ${this.score[1]}: ${total} points together`) : t(`${total} Punkte in Umzug ${this.level}`, `${total} points in move ${this.level}`);
     const [red, blue] = this.score;
     const winner = this.o.players === 1 || red === blue ? t("Alles zu Bruch!", "All in pieces!") : red > blue ? t("Rot gewinnt!", "Red wins!") : t("Blau gewinnt!", "Blue wins!");
@@ -278,6 +278,42 @@ export class Mondmoebel implements Game {
     out.y = me.vy > vy ? -1 : 0;
     out.fire = me.vy > vy + 0.5 && height < 60;
     return out;
+  }
+
+  /** Gewonnen: Umzugsparade vor der Erde. Sonst trudeln Taxi und Möbel durchs All. */
+  ending(g: CanvasRenderingContext2D, t: number, happy: boolean): void {
+    rect(g, "#1b1836", 0, 0, W, H);
+    for (let i = 0; i < 90; i++) rect(g, i % 4 ? "#6d679a" : "#fffdf0", (((i * 83 - t * (0.1 + (i % 3) * 0.1)) % W) + W) % W, (i * 59) % H, i % 9 ? 1 : 2, i % 9 ? 1 : 2);
+    g.save();
+    g.translate(W / 2, 84);
+    g.scale(4, 4);
+    this.drawEarth(g, 0, 0);
+    g.restore();
+    for (let x = 0; x < W; x += 4) {
+      const y = 206 + Math.sin(x / 31) * 7 + Math.sin(x / 11) * 3;
+      rect(g, "#a7a0b8", x, y, 4, H);
+      rect(g, "#dcd6e6", x, y, 4, 3);
+    }
+    for (const [x, y] of [[40, 226], [120, 222], [214, 228], [280, 224]] as const) rect(g, "#736c86", x, y, 24, 4);
+    const n = this.o.players;
+    for (let i = 0; i < n; i++) {
+      if (happy) {
+        const lead = ((t * 1.5 + i * 170) % 520) - 50;
+        const wave = (dx: number) => (n === 2 ? 96 + i * 72 : 140) + Math.sin(t / 22 + dx / 40) * 9;
+        for (let k = 3; k > 0; k--) {
+          const x = lead - k * 46;
+          for (let d = 0; d < 46; d += 6) rect(g, "#c9c3d6", x + d, wave(x + d) - 6, 3, 1);
+          big(g, FURNITURE[(k + i * 2) % FURNITURE.length]!, x, wave(x) + 6, 2);
+        }
+        rect(g, "#ffe27a", lead - 32 - (t % 4 < 2 ? 5 : 0), wave(lead) - 2, 14, 4);
+        big(g, TAXIS[i]!, lead, wave(lead) + 12, 2);
+      } else big(g, TAXIS[i]!, (n === 2 ? 100 + i * 120 : W / 2) + Math.sin(t / 50 + i) * 16, 146 + Math.cos(t / 37 + i) * 10, n === 2 ? 3 : 4, { steps: Math.floor(t / 9) * (i ? -1 : 1) });
+    }
+    if (!happy)
+      FURNITURE.forEach((f, k) => {
+        const a = t / 110 + (k / FURNITURE.length) * 2 * Math.PI;
+        big(g, f, W / 2 + Math.cos(a) * 126, 112 + Math.sin(a) * 74, 2, { steps: Math.floor(t / 7 + k * 5) * (k % 2 ? 1 : -1) });
+      });
   }
 
   draw(g: CanvasRenderingContext2D): void {

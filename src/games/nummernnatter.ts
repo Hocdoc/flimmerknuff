@@ -1,6 +1,7 @@
 import { t } from "../i18n";
 import { duelResult, H, W, type Game, type GameOptions, type GameResult, type Hud, type PlayerIndex, type PlayerInput } from "../game";
-import { Particles, rect, TEAM } from "../gfx";
+import { grow } from "../finale";
+import { drawNumber, Particles, rect, TEAM } from "../gfx";
 
 const CELL = 12;
 export const COLS = 25;
@@ -20,7 +21,6 @@ const FREEZE = 70;
 const LCD = "#b7c884";
 const LCD_DARK = "#a9ba76";
 const INK = "#28331c";
-const DIGITS = ["", "010110010010111", "111001111100111", "111001111001111", "101101111001001", "111100111001111", "111100111101111", "111001010010010", "111101111101111", "111101111001111"];
 
 type Dir = readonly [number, number];
 const DIRS: readonly Dir[] = [[1, 0], [0, 1], [-1, 0], [0, -1]];
@@ -144,18 +144,16 @@ export class Nummernnatter implements Game {
     for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (!this.taken({ x, y })) free.push({ x, y });
     const next = free[Math.floor(this.o.random() * free.length)];
     if (next) this.target = next;
-    else this.end(t("Alles voll!", "Board full!"), "win");
+    else this.end(t("Alles voll!", "Board full!"));
   }
 
   private afterCrash(): void {
-    if (this.o.players === 1) return this.end(t("Verknotet!", "Tangled up!"), "lose");
+    if (this.o.players === 1) return this.end(t("Verknotet!", "Tangled up!"));
     // Stoßen beide zugleich an, zählt die Runde für niemanden.
     const [a, b] = this.snakes;
     if (a!.dead !== b!.dead) this.lives[a!.dead ? 0 : 1]--;
-    if (Math.min(...this.lives) <= 0) {
-      this.result = this.duel();
-      this.o.sound("win");
-    } else this.startRound();
+    if (Math.min(...this.lives) <= 0) this.result = this.duel();
+    else this.startRound();
   }
 
   /** Es siegt, wer länger überlebt; die Punkte stehen dabei. */
@@ -165,8 +163,7 @@ export class Nummernnatter implements Game {
     return { ...result, text: t(`${result.text} Runden, ${a} zu ${b} Punkte`, `${result.text} rounds, ${a} to ${b} points`) };
   }
 
-  private end(title: string, sound: "win" | "lose"): void {
-    this.o.sound(sound);
+  private end(title: string): void {
     if (this.o.players === 2) this.result = this.duel();
     else this.result = { title, text: `${this.score[0]} ${this.score[0] === 1 ? t("Punkt", "point") : t("Punkte", "points")}`, record: this.score[0] };
   }
@@ -216,6 +213,49 @@ export class Nummernnatter implements Game {
     return this.o.players === 2 ? TEAM[i as PlayerIndex] : INK;
   }
 
+  /** Die Siegernatter kriecht gekrönt eine Acht um ihre Punkte; verknotet liegt sie sonst mit Sternchen da. */
+  ending(g: CanvasRenderingContext2D, t: number, happy: boolean): void {
+    rect(g, LCD, 0, 0, W, H);
+    for (let y = 0; y < H; y += 20) for (let x = (y / 20) % 2 ? 20 : 0; x < W; x += 40) rect(g, LCD_DARK, x, y, 20, 20);
+    for (let i = 0; i < 14; i++) drawNumber(g, (i % 9) + 1, (i * 89 + 20) % W, ((i * 61 + t * (0.4 + (i % 3) * 0.2)) % (H + 30)) - 15, 3, "#93a65f");
+    const winner = this.o.players === 2 && this.lives[1] > this.lives[0] ? 1 : 0;
+    const color = this.color(winner);
+    const n = Math.min(34, 12 + this.score[winner]);
+    const wide = happy ? 122 : 58;
+    const tall = happy ? 62 : 34;
+    const at = (k: number) => {
+      const a = (happy ? t / 42 : 1 + Math.sin(t / 30) * 0.06) - k * (happy ? 0.13 : 0.36);
+      return { x: W / 2 + Math.sin(a) * wide, y: 142 + Math.sin(a * 2) * tall };
+    };
+    for (let k = Math.floor(n * grow(t)); k > 0; k--) {
+      const c = at(k);
+      rect(g, LCD, c.x - 11, c.y - 11, 22, 22);
+      rect(g, color, c.x - 9, c.y - 9, 18, 18);
+      if (k % 2) rect(g, LCD, c.x - 2, c.y - 2, 4, 4);
+    }
+    const head = at(0);
+    rect(g, LCD, head.x - 14, head.y - 14, 28, 28);
+    rect(g, color, head.x - 12, head.y - 12, 24, 24);
+    for (const dx of [-6, 6]) {
+      rect(g, "#fffdf0", head.x + dx - 3, head.y - 5, 6, 6);
+      if (happy) rect(g, INK, head.x + dx - 1, head.y - 3, 3, 3);
+      else rect(g, INK, head.x + dx - 3, head.y - 3, 6, 2);
+    }
+    if (happy) {
+      rect(g, "#e0a52c", head.x - 9, head.y - 18, 18, 6);
+      for (const dx of [-9, -2, 5]) rect(g, "#e0a52c", head.x + dx, head.y - 23, 4, 6);
+      if (t % 40 < 16) rect(g, "#d4301c", head.x - 1, head.y + 12, 3, 8);
+    } else
+      for (let i = 0; i < 4; i++) {
+        const a = t / 14 + (i * Math.PI) / 2;
+        const x = head.x + Math.cos(a) * 26;
+        const y = head.y - 18 + Math.sin(a) * 7;
+        rect(g, INK, x - 1, y - 4, 3, 9);
+        rect(g, INK, x - 4, y - 1, 9, 3);
+      }
+    drawNumber(g, this.score[winner], W / 2, 34, 8, INK);
+  }
+
   draw(g: CanvasRenderingContext2D): void {
     rect(g, LCD, 0, 0, W, H);
     for (let y = 0; y < ROWS; y++) for (let x = y % 2; x < COLS; x += 2) rect(g, LCD_DARK, OX + x * CELL, OY + y * CELL, CELL, CELL);
@@ -229,9 +269,7 @@ export class Nummernnatter implements Game {
     const tx = OX + this.target.x * CELL;
     const ty = OY + this.target.y * CELL;
     rect(g, "#fffdf0", tx - 1, ty - 1, CELL + 2, CELL + 2);
-    [...DIGITS[this.number]!].forEach((on, i) => {
-      if (on === "1") rect(g, INK, tx + 3 + (i % 3) * 2, ty + 1 + Math.floor(i / 3) * 2, 2, 2);
-    });
+    drawNumber(g, this.number, tx + 6, ty + 6, 2, INK);
 
     this.snakes.forEach((s, i) => {
       if (s.dead && this.freeze % 16 > 8) return;

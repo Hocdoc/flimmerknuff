@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { H, IDLE, W, type Game, type Skill } from "../src/game";
+import { Finale, FINALE, SKIP_AFTER } from "../src/finale";
 import { GAMES, type GameId } from "../src/games";
 import { Kettenknall, MATCH, MAX_SHELLS } from "../src/games/kettenknall";
 import { COLS, Maehdrama, makeGarden, ROWS } from "../src/games/maehdrama";
 import { BOTTOM, Mondmoebel } from "../src/games/mondmoebel";
 import { MAX_SHOTS, Mottenkugel } from "../src/games/mottenkugel";
 import { LIVES, Nummernnatter } from "../src/games/nummernnatter";
-import { GOAL, MAX_BULLETS, PARTY, Querschlaeger, SCENES } from "../src/games/querschlaeger";
+import { EXTRAS, GOAL, MAX_BULLETS, Querschlaeger, SCENES } from "../src/games/querschlaeger";
 import { GOAL as DRY, Rutschruepel } from "../src/games/rutschruepel";
 
 function seeded(seed: number): () => number {
@@ -28,6 +29,34 @@ function playOut(game: Game, maxTicks: number, check?: () => void): number {
   }
   return maxTicks;
 }
+
+describe("Schlussszene", () => {
+  const over = () => {
+    const seen: number[] = [];
+    const sounds: string[] = [];
+    const game = { ending: (_: unknown, t: number) => seen.push(t) } as unknown as Game;
+    return { game, seen, sounds, sound: (s: string) => void sounds.push(s) };
+  };
+  it("läuft sieben Sekunden; gehaltenes Feuer kürzt sie nicht ab, ein neuer Druck schon", () => {
+    for (const [press, min, max] of [[() => false, FINALE, FINALE], [() => true, FINALE, FINALE], [(t: number) => t % 20 < 5, SKIP_AFTER, SKIP_AFTER + 21]] as const) {
+      const { game, sound } = over();
+      const finale = new Finale(game, true, sound);
+      let t = 1;
+      while (!finale.update(press(t))) t++;
+      expect(t).toBeGreaterThanOrEqual(min);
+      expect(t).toBeLessThanOrEqual(max);
+    }
+  });
+  it("spielt Fanfare und Feuerwerk nur bei Sieg oder Rekord", () => {
+    for (const happy of [true, false]) {
+      const { game, sounds, sound } = over();
+      const finale = new Finale(game, happy, sound);
+      while (!finale.update(false));
+      expect(sounds[0]).toBe(happy ? "triumph" : "defeat");
+      expect(sounds.includes("firework")).toBe(happy);
+    }
+  });
+});
 
 describe("Computerspieler gegen Computerspieler", () => {
   it("Querschläger endet mit genau einem Sieger bei 10 Treffern", () => {
@@ -144,7 +173,7 @@ describe("Querschläger", () => {
         expect(b.y).toBeGreaterThanOrEqual(0);
         expect(b.y).toBeLessThanOrEqual(H);
       }
-      expect(game.bullets.length).toBeLessThanOrEqual(2 * 3 * MAX_BULLETS); // Fächerschuss: drei je Schuss
+      expect(game.bullets.length).toBeLessThanOrEqual(2 * (3 + MAX_BULLETS)); // Colt und Fächer: eine, dann drei
     });
     expect(bounced).toBeGreaterThan(1);
   });
@@ -239,25 +268,59 @@ describe("Querschläger", () => {
       expect(game.score).toEqual([0, both ? 0 : 1]);
     }
   });
-  it("feiert den Sieger, bevor das Ergebnis kommt; Feuer kürzt ab, gehaltenes nicht", () => {
-    for (const [press, min, max] of [[() => false, PARTY - 5, PARTY + 5], [() => true, PARTY - 5, PARTY + 5], [(t: number) => t % 20 < 5, 85, 130]] as const) {
-      const game = new Querschlaeger(options(2));
-      game.score[0] = GOAL - 1;
-      game["fell"]([1]);
-      let t = 0;
-      for (; !game.result && t < 2000; t++) game.update([{ ...IDLE, fire: press(t) }, IDLE]);
-      expect(game.result?.title).toBe("Rot gewinnt!");
-      expect(t - 80).toBeGreaterThanOrEqual(min);
-      expect(t - 80).toBeLessThanOrEqual(max);
+  it("schießt auch senkrecht: Tasten zweimal, Stick steil gehalten", () => {
+    for (const y of [-1, 1]) {
+      const keys = new Querschlaeger(options(2));
+      for (const press of [0, y, 0, y, 0]) for (let i = 0; i < 3; i++) keys.update([{ ...IDLE, y: press, fire: true }, IDLE]);
+      keys.update([IDLE, IDLE]);
+      const stick = new Querschlaeger(options(2));
+      for (let i = 0; i < 5; i++) stick.update([{ x: 0.2, y: y * 0.9, fire: true, analog: true }, IDLE]);
+      stick.update([IDLE, IDLE]);
+      for (const { bullets } of [keys, stick]) expect(bullets[0]).toMatchObject({ vx: 0, vy: y * 2.6 });
     }
   });
-  it("verteilt alle drei Extras", () => {
+  it("zeigt alle Levels, bevor sich eines wiederholt", () => {
+    const game = new Querschlaeger(options(2));
+    const names = new Set([game.hud.middle]);
+    for (let i = 1; i < SCENES.length; i++) {
+      game["nextScene"]();
+      names.add(game.hud.middle);
+    }
+    expect(names.size).toBe(SCENES.length);
+  });
+  it("sprengt mit Dynamit beim ersten Aufprall, der Colt erlaubt zwei Schüsse, die Uhr bremst", () => {
+    const game = new Querschlaeger(options(2));
+    const [red, blue] = game.men;
+    const shoot = () => {
+      for (let i = 0; i < 30; i++) game.update([{ ...IDLE, fire: true }, IDLE]);
+      game.update([IDLE, IDLE]);
+    };
+    game.obstacles = [];
+    red.twin = true;
+    red.y = 40;
+    blue.y = 200;
+    shoot();
+    shoot();
+    expect(game.bullets).toHaveLength(2);
+    game.bullets = [];
+    red.bomb = true;
+    game.obstacles = [{ kind: "mauer", x: 240, y: 20, w: 10, h: 60, vy: 0 }];
+    Object.assign(blue, { x: 270, y: 40 });
+    shoot();
+    for (let i = 0; i < 90; i++) game.update([IDLE, IDLE]);
+    expect(game.score).toEqual([1, 0]);
+    const slow = new Querschlaeger(options(2));
+    slow.men[0].slow = 100;
+    for (let i = 0; i < 20; i++) slow.update([{ ...IDLE, x: 1 }, { ...IDLE, x: -1 }]);
+    expect(slow.men[0].x - 50).toBeCloseTo((W - 50 - slow.men[1].x) / 2);
+  });
+  it("verteilt alle Extras", () => {
     const seen = new Set<string>();
-    for (let seed = 1; seed <= 4; seed++) {
+    for (let seed = 1; seed <= 8; seed++) {
       const game = new Querschlaeger(options(2, seed));
       playOut(game, 60 * 120, () => game.crate && seen.add(game.crate.extra));
     }
-    expect([...seen].sort()).toEqual(["faecher", "stern", "stiefel"]);
+    expect([...seen].sort()).toEqual([...EXTRAS].sort());
   });
 });
 

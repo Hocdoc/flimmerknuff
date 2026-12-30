@@ -1,12 +1,15 @@
 import { t } from "../i18n";
 import { clamp, duelResult, H, W, type Game, type GameOptions, type GameResult, type Hud, type PlayerIndex, type PlayerInput } from "../game";
-import { drawShot, mirror, Particles, rect, Sprite, TEAM } from "../gfx";
+import { hop, sky } from "../finale";
+import { drawNumber, drawShot, mirror, Particles, rect, Sprite, TEAM } from "../gfx";
 
 export const GOAL = 10;
 const SPEED = 2.6;
 const BOUNCES = 4;
 export const MAX_BULLETS = 1;
-/** Drei Schussrichtungen: schräg hoch, gerade, schräg runter. */
+/** Schussrichtungen: -2 senkrecht hoch, -1 schräg hoch, 0 gerade, 1 schräg runter, 2 senkrecht runter. */
+const UP = -2;
+const DOWN = 2;
 /** Kosinus und Sinus von 36 Grad als feste Zahlen: Browser runden Math.cos verschieden, zwei Geräte müssen aber gleich rechnen. */
 const SLANT_X = 0.8090169943749475;
 const SLANT_Y = 0.5877852522924731;
@@ -29,20 +32,23 @@ const BODY_Y = 9;
 const CAR = 90;
 const LOOP = 5 * CAR;
 const BLAST = 38;
-/** Extras aus der Kiste: Stern fängt einen Treffer ab, Fächer schießt dreifach, Stiefel machen schnell. */
-const EXTRAS = ["stern", "faecher", "stiefel"] as const;
+/** Extras aus der Kiste: Stern fängt einen Treffer ab, Fächer schießt dreifach, Stiefel machen schnell,
+ * Hufeisen lässt öfter abprallen, Colt erlaubt zwei Schüsse zugleich, Dynamit sprengt beim ersten Aufprall, die Uhr bremst den anderen. */
+export const EXTRAS = ["stern", "faecher", "stiefel", "hufeisen", "colt", "dynamit", "uhr"] as const;
 type Extra = (typeof EXTRAS)[number];
 const FAN_SHOTS = 2;
+const LUCK = 4;
+const SLOW_TIME = 360;
+/** Kristalle beschleunigen Kugeln bis zu diesem Tempo je Achse. */
+const FASTEST = 4.4;
+const NOTHING = { star: false, fan: 0, boots: false, luck: false, twin: false, bomb: false, slow: 0 };
 const CRATE_LIFE = 540;
-/** Schritte der Siegesfeier; nach PARTY_MIN kürzt ein neuer Druck auf Feuer sie ab. */
-export const PARTY = 420;
-const PARTY_MIN = 90;
 const TOP = 10;
 
-type Kind = "kaktus" | "fass" | "pulver" | "lok" | "waggon" | "busch" | "fels" | "mauer" | "grab" | "kuh";
+type Kind = "kaktus" | "fass" | "pulver" | "lok" | "waggon" | "busch" | "fels" | "mauer" | "grab" | "kuh" | "tisch" | "kutsche" | "kristall" | "teich";
 interface Obstacle { kind: Kind; x: number; y: number; w: number; h: number; vy: number }
-export interface Bullet { x: number; y: number; vx: number; vy: number; owner: PlayerIndex; bounces: number }
-interface Cowboy { x: number; y: number; aiming: boolean; aim: number; held: number; cooldown: number; down: number; step: number; face: 1 | -1; star: boolean; fan: number; boots: boolean }
+export interface Bullet { x: number; y: number; vx: number; vy: number; owner: PlayerIndex; bounces: number; max: number; bomb: boolean }
+interface Cowboy { x: number; y: number; aiming: boolean; aim: number; held: number; cooldown: number; down: number; step: number; face: 1 | -1; star: boolean; fan: number; boots: boolean; luck: boolean; twin: boolean; bomb: boolean; slow: number }
 
 const box = (kind: Kind, x: number, y: number, w: number, h: number, vy = 0): Obstacle => ({ kind, x, y, w, h, vy });
 /** Je zwei gleiche Hindernisse, das zweite um die Bildmitte gedreht: so ist kein Platz im Vorteil. */
@@ -57,6 +63,14 @@ export const SCENES: { name: string; build: () => Obstacle[] }[] = [
   { name: t("Geisterstadt", "Ghost Town"), build: () => [...pair("mauer", 86, 44, 12, 48), ...pair("mauer", 98, 44, 26, 12), ...pair("mauer", 86, 160, 40, 12), ...pair("mauer", 150, 72, 20, 14), box("fass", 153, 111, 14, 17)] },
   { name: t("Kuhweide", "Cow Pasture"), build: () => [...pair("kuh", 120, 60, 24, 17, 0.5), box("fels", 151, 40, 18, 16), box("fels", 151, 184, 18, 16), box("kaktus", 153, 105, 14, 30), ...pair("mauer", 80, 100, 10, 40)] },
   { name: t("Goldmine", "Gold Mine"), build: () => [...pair("fels", 112, 28, 30, 24), ...pair("fels", 112, 108, 18, 24), ...pair("fels", 112, 188, 30, 24), ...pair("pulver", 153, 62, 14, 17), box("mauer", 148, 112, 24, 16), ...pair("mauer", 78, 70, 12, 26)] },
+  { name: t("Saloon", "Saloon"), build: () => [...pair("tisch", 84, 36, 22, 18), ...pair("tisch", 84, 150, 22, 18), ...pair("tisch", 126, 84, 22, 18), ...pair("tisch", 126, 194, 22, 18), box("mauer", 151, 100, 18, 40)] },
+  { name: t("Postkutsche", "Stagecoach"), build: () => [...pair("kutsche", 98, 40, 26, 38, 0.8), ...pair("kaktus", 153, 32, 14, 30), box("fels", 148, 104, 24, 32)] },
+  { name: t("Kristallhöhle", "Crystal Cave"), build: () => [...pair("kristall", 92, 60, 14, 22), ...pair("kristall", 92, 156, 14, 22), ...pair("kristall", 132, 28, 14, 22), ...pair("kristall", 128, 108, 14, 22), box("fels", 151, 60, 18, 20), box("fels", 151, 160, 18, 20)] },
+  { name: t("Doppelgleis", "Double Track"), build: () => [...[100, 192].flatMap((x, k) => [0, 1, 2].map((i) => box(i ? "waggon" : "lok", x, -110 - k * 200 - i * CAR, 28, 44, 1))), ...pair("fels", 150, 40, 20, 24), box("mauer", 153, 104, 14, 32)] },
+  { name: t("Schlucht", "Canyon"), build: () => [...pair("fels", 104, 14, 24, 62), ...pair("fels", 104, 164, 24, 62), box("fels", 148, 92, 24, 56), ...pair("kaktus", 153, 26, 14, 30)] },
+  { name: t("Stampede", "Stampede"), build: () => [...pair("kuh", 84, 40, 24, 17, 0.9), ...pair("kuh", 128, 150, 24, 17, 1.2)] },
+  { name: t("Sprengplatz", "Blast Site"), build: () => [...pair("pulver", 92, 50, 14, 17), ...pair("pulver", 92, 176, 14, 17), ...pair("pulver", 130, 92, 14, 17), ...pair("pulver", 130, 124, 14, 17), ...pair("mauer", 148, 40, 24, 12)] },
+  { name: t("Oase", "Oasis"), build: () => [box("teich", 128, 82, 64, 76), ...pair("kaktus", 106, 32, 14, 30), ...pair("kaktus", 106, 178, 14, 30), ...pair("fels", 80, 108, 16, 24), ...pair("grab", 154, 30, 12, 16)] },
 ];
 
 const onRails = (o: Obstacle) => o.kind === "waggon" || o.kind === "lok";
@@ -83,6 +97,10 @@ const ICONS: Record<Extra, Sprite> = {
   stern: new Sprite(["....o....", "...oyo...", "ooooyoooo", ".oyyyyyo.", "..oyyyo..", ".oyyoyyo.", ".ooo.ooo."], { o: "#a8602a", y: "#ffd23c" }),
   faecher: new Sprite([".......rr", "....r..rr", "..r......", "rr..r..rr", "..r......", "....r..rr", ".......rr"], { r: "#8a2be2" }),
   stiefel: new Sprite(["..bbb....", "..bbb....", "..bbb....", "..bbbb...", "..bbbbbb.", "yybbbbbbb", "..bb..bb."], { b: "#8a4a1c", y: "#ffb03c" }),
+  hufeisen: new Sprite([".hhh.hhh.", "hhh...hhh", "hh.....hh", "hh.....hh", "hhh...hhh", ".hhh.hhh.", "..hhhhh.."], { h: "#5d6a80" }),
+  colt: new Sprite([".........", "kkkkkkkkk", "kkkkkkkkk", "bbkk.....", "bb.k.....", "bb.......", "........."], { k: "#4a4358", b: "#a8602a" }),
+  dynamit: new Sprite([".....yy..", "....k....", "..rrrr...", "..rwwr...", "..rwwr...", "..rrrr...", "..rrrr..."], { r: "#d4301c", w: "#fffdf0", k: "#2a1420", y: "#ff8a3c" }),
+  uhr: new Sprite(["...kkk...", "..kwwwk..", ".kwwkwwk.", ".kwwkwwk.", ".kwwwkwk.", "..kwwwk..", "...kkk..."], { k: "#5a3a90", w: "#fffdf0" }),
 };
 
 export class Querschlaeger implements Game {
@@ -95,17 +113,15 @@ export class Querschlaeger implements Game {
   private nextCrate = 200;
   private dice = 1;
   private scene = -1;
+  private unseen: number[] = [];
   readonly men: [Cowboy, Cowboy];
   private freeze = 0;
-  /** Schritte seit Beginn der Siegesfeier, 0 = noch kein Sieger. */
-  private party = 0;
-  private held = true;
   private tick = 0;
   private fx = new Particles();
   private brain = [0, 1].map(() => ({ wait: 60, tries: 0, plan: null as null | { aim: number; hold: number; side: 1 | -1 }, dodge: true, seen: null as Bullet | null, goalY: H / 2, goalX: 0, x: 0, y: 0, crate: null as Querschlaeger["crate"], greedy: false }));
 
   constructor(private o: GameOptions) {
-    const man = (i: PlayerIndex): Cowboy => ({ x: HOME[i], y: H / 2, aiming: false, aim: 0, held: 0, cooldown: 0, down: 0, step: 0, face: i ? -1 : 1, star: false, fan: 0, boots: false });
+    const man = (i: PlayerIndex): Cowboy => ({ x: HOME[i], y: H / 2, aiming: false, aim: 0, held: 0, cooldown: 0, down: 0, step: 0, face: i ? -1 : 1, ...NOTHING });
     this.men = [man(0), man(1)];
     this.nextScene();
   }
@@ -119,9 +135,8 @@ export class Querschlaeger implements Game {
       ...this.score,
       this.scene,
       this.freeze,
-      this.party,
-      ...this.men.flatMap((m) => [m.x, m.y, Number(m.aiming), m.aim, m.held, m.cooldown, m.face, Number(m.star), m.fan, Number(m.boots)]),
-      ...this.bullets.flatMap((b) => [b.x, b.y, b.vx, b.vy, b.owner, b.bounces]),
+      ...this.men.flatMap((m) => [m.x, m.y, Number(m.aiming), m.aim, m.held, m.cooldown, m.face, Number(m.star), m.fan, Number(m.boots), Number(m.luck), Number(m.twin), Number(m.bomb), m.slow]),
+      ...this.bullets.flatMap((b) => [b.x, b.y, b.vx, b.vy, b.owner, b.bounces, b.max, Number(b.bomb)]),
       ...this.obstacles.flatMap((o) => [o.x, o.y, o.vy]),
       this.nextCrate,
       this.dice,
@@ -130,30 +145,18 @@ export class Querschlaeger implements Game {
   }
 
   private nextScene(): void {
-    this.scene = (this.scene + 1) % SCENES.length;
+    // Erst das Kakteental, danach gewürfelt; keine Szene kommt doppelt, bevor alle dran waren.
+    if (!this.unseen.length) this.unseen = SCENES.map((_, i) => i).filter((i) => i !== this.scene);
+    this.scene = this.unseen.splice(this.scene < 0 ? 0 : this.roll(this.unseen.length), 1)[0]!;
     this.obstacles = SCENES[this.scene]!.build();
-  }
-
-  /** Siegesfeier mit Feuerwerk; das Ergebnis steht erst danach fest. */
-  private celebrate(inputs: readonly [PlayerInput, PlayerInput]): void {
-    this.party++;
-    const fire = inputs[0].fire || inputs[1].fire;
-    if (this.party >= PARTY || (fire && !this.held && this.party > PARTY_MIN)) this.result = duelResult(this.score, this.o.players);
-    this.held = fire;
-    const sad = this.o.players === 1 && this.score[1] > this.score[0];
-    if (!sad && this.party % 34 === 20 && this.party < PARTY - 40) {
-      const n = Math.floor(this.party / 34);
-      this.fx.burst(40 + ((n * 97) % 240), 34 + ((n * 41) % 70), [["#ffe27a", "#ffffff"], ["#ff7a52", "#ffe27a"], ["#a9c8ff", "#ffffff"]][n % 3]!, 44, 3.6);
-      this.o.sound("firework");
-    }
   }
 
   /** Beide zurück auf ihre Seite, sonst träfe der Sieger den Liegenden gleich wieder. */
   private startRound(): void {
-    this.men.forEach((m, i) => Object.assign(m, { x: HOME[i], down: 0, face: i ? -1 : 1, star: false, fan: 0, boots: false }));
+    this.men.forEach((m, i) => Object.assign(m, { x: HOME[i], down: 0, face: i ? -1 : 1, ...NOTHING }));
     this.bullets = [];
     this.crate = null;
-    this.nextCrate = 150 + this.roll(120);
+    this.nextCrate = 90 + this.roll(90);
   }
 
   /** Ganze Zahl unter n, gemischt aus dem Spielverlauf: o.random() läuft auf zwei Geräten nicht gleich. */
@@ -184,7 +187,8 @@ export class Querschlaeger implements Game {
       } else if (o.y < 8 || o.y + o.h > H - 6) o.vy *= -1;
       this.men.forEach((m, i) => {
         if (!this.overlaps(o, m.x, m.y)) return;
-        const outside = m.x < W / 2 ? o.x - BODY_X : o.x + o.w + BODY_X;
+        // Neben den Gleisen ist immer Platz, sonst geht es zum freien Rand hin.
+        const outside = m.x < (onRails(o) ? o.x + o.w / 2 : W / 2) ? o.x - BODY_X : o.x + o.w + BODY_X;
         if (onRails(o)) {
           // Nur gestreift: zur Seite geschubst. Voll erwischt: überfahren.
           if (Math.abs(m.x - outside) > 4) hit.push(i as PlayerIndex);
@@ -215,27 +219,26 @@ export class Querschlaeger implements Game {
       const m = this.men[finder];
       if (c.extra === "stern") m.star = true;
       else if (c.extra === "faecher") m.fan = FAN_SHOTS;
-      else m.boots = true;
+      else if (c.extra === "stiefel") m.boots = true;
+      else if (c.extra === "hufeisen") m.luck = true;
+      else if (c.extra === "colt") m.twin = true;
+      else if (c.extra === "dynamit") m.bomb = true;
+      else this.men[1 - finder]!.slow = SLOW_TIME;
       this.fx.burst(c.x, c.y, ["#ffe27a", "#ffffff"], 14, 1.6);
       this.o.sound("pick");
     } else if (--c.life > 0) return;
     this.crate = null;
-    this.nextCrate = 260 + this.roll(240);
+    this.nextCrate = 180 + this.roll(180);
   }
 
   update(inputs: readonly [PlayerInput, PlayerInput]): void {
     this.fx.update();
     this.tick++;
     if (this.result) return;
-    if (this.party > 0) return this.celebrate(inputs);
     if (this.freeze > 0) {
       if (--this.freeze === 0) {
-        if (Math.max(...this.score) >= GOAL) {
-          this.party = 1;
-          this.held = true;
-          this.bullets = [];
-          this.o.sound(this.o.players === 1 && this.score[1] > this.score[0] ? "defeat" : "triumph");
-        } else {
+        if (Math.max(...this.score) >= GOAL) this.result = duelResult(this.score, this.o.players);
+        else {
           this.nextScene();
           this.startRound();
         }
@@ -260,32 +263,40 @@ export class Querschlaeger implements Game {
     if (this.freeze > 0) this.bullets = [];
   }
 
+  private loaded(i: PlayerIndex): boolean {
+    return this.bullets.filter((b) => b.owner === i).length < MAX_BULLETS + (this.men[i].twin ? 1 : 0);
+  }
+
   private control(m: Cowboy, i: PlayerIndex, input: PlayerInput): void {
     if (m.cooldown > 0) m.cooldown--;
+    if (m.slow > 0) m.slow--;
     // Auch beim Zielen dreht links und rechts den Cowboy um.
     if (Math.abs(input.x) > 0.35) m.face = input.x > 0 ? 1 : -1;
-    if (input.fire && m.cooldown === 0 && this.bullets.filter((b) => b.owner === i).length < MAX_BULLETS) {
+    if (input.fire && m.cooldown === 0 && this.loaded(i)) {
       if (!m.aiming) {
         m.aiming = true;
         m.aim = 0;
         m.held = 0;
       }
       const notch = Math.abs(input.y) > 0.35 ? Math.sign(input.y) : 0;
+      // Stick steil gehalten: senkrecht. Schräg gehalten: schräg.
+      const steep = Math.abs(input.x) < 0.45 * Math.abs(input.y) ? 2 : 1;
       // Tasten schalten je Druck eine Richtung weiter; so bleibt sie beim Loslassen erhalten.
-      if (input.analog) m.aim = notch;
-      else if (notch !== m.held) m.aim = clamp(m.aim + notch, -1, 1);
+      if (input.analog) m.aim = notch * steep;
+      else if (notch !== m.held) m.aim = clamp(m.aim + notch, UP, DOWN);
       m.held = notch;
     } else if (m.aiming) {
       m.aiming = false;
       m.cooldown = 22;
-      this.bullets.push(...this.aims(m).map((aim) => this.aimBullet(m, i, aim)));
+      this.bullets.push(...this.volley(m, i));
+      m.bomb = false;
       if (m.fan > 0) m.fan--;
       this.o.sound("shoot");
     } else {
       // Math.sqrt ist überall gleich genau, Math.hypot nicht.
       const push = Math.sqrt(input.x * input.x + input.y * input.y);
       const len = Math.max(1, push);
-      const speed = m.boots ? 2.3 : 1.5;
+      const speed = (m.boots ? 2.3 : 1.5) * (m.slow > 0 ? 0.5 : 1);
       const x = clamp(m.x + (input.x / len) * speed, 14, W - 14);
       if (!this.blocked(x, m.y)) m.x = x;
       const y = clamp(m.y + (input.y / len) * speed, TOP + 10, H - 14);
@@ -294,12 +305,17 @@ export class Querschlaeger implements Game {
     }
   }
 
-  private aims(m: Cowboy): number[] {
-    return m.fan > 0 ? [-1, 0, 1] : [m.aim];
+  /** Alle Kugeln eines Schusses; der Fächer schickt drei in Blickrichtung oder nach oben oder unten. */
+  private volley(m: Cowboy, i: PlayerIndex): Bullet[] {
+    if (m.fan === 0) return [this.aimBullet(m, i, m.aim)];
+    if (Math.abs(m.aim) < 2) return [-1, 0, 1].map((aim) => this.aimBullet(m, i, aim));
+    return [this.aimBullet(m, i, m.aim), this.aimBullet(m, i, m.aim / 2, 1), this.aimBullet(m, i, m.aim / 2, -1)];
   }
 
   private aimBullet(m: Cowboy, owner: PlayerIndex, aim: number, side = m.face): Bullet {
-    return { x: m.x + side * 7, y: m.y + 1, vx: (aim ? SLANT_X : 1) * SPEED * side, vy: aim * SLANT_Y * SPEED, owner, bounces: 0 };
+    const extra = { owner, bounces: 0, max: BOUNCES + (m.luck ? LUCK : 0), bomb: m.bomb };
+    if (Math.abs(aim) === 2) return { x: m.x, y: m.y + aim * 4, vx: 0, vy: (aim / 2) * SPEED, ...extra };
+    return { x: m.x + side * 7, y: m.y + 1, vx: (aim ? SLANT_X : 1) * SPEED * side, vy: aim * SLANT_Y * SPEED, ...extra };
   }
 
   private touches(b: Bullet, m: Cowboy): boolean {
@@ -331,16 +347,21 @@ export class Querschlaeger implements Game {
 
   /** Pulverfass: reißt Fässer in der Nähe mit, andere Pulverfässer gehen mit hoch. */
   private explode(first: Obstacle): void {
-    const queue = [first];
+    this.blast(first.x + first.w / 2, first.y + first.h / 2, [first]);
+  }
+
+  /** Sprengt bei (x, y); queue enthält Pulverfässer, die mit hochgehen. */
+  private blast(x: number, y: number, queue: Obstacle[] = []): void {
+    const places = [{ x, y }];
     const hit = new Set<PlayerIndex>();
     const near = (dx: number, dy: number) => dx * dx + dy * dy < BLAST * BLAST;
-    for (const o of queue) {
-      const x = o.x + o.w / 2;
-      const y = o.y + o.h / 2;
+    for (const { x, y } of places) {
       this.fx.burst(x, y, ["#ffe27a", "#ff8a3c", "#d4301c", "#5b4a50"], 46, 4.2);
       for (const n of this.obstacles) if ((n.kind === "fass" || n.kind === "pulver") && !queue.includes(n) && near(n.x + n.w / 2 - x, n.y + n.h / 2 - y)) {
-        if (n.kind === "pulver") queue.push(n);
-        else this.smash(n);
+        if (n.kind === "pulver") {
+          queue.push(n);
+          places.push({ x: n.x + n.w / 2, y: n.y + n.h / 2 });
+        } else this.smash(n);
       }
       this.men.forEach((m, i) => near(m.x - x, m.y - y) && hit.add(i as PlayerIndex));
     }
@@ -356,9 +377,18 @@ export class Querschlaeger implements Game {
 
   /** Bewegt eine Kugel um einen Schritt; false = verschwunden. real=false simuliert nur (Computerspieler). */
   private step(b: Bullet, real: boolean): boolean {
-    const inside = () => this.obstacles.find((o) => b.x > o.x && b.x < o.x + o.w && b.y > o.y && b.y < o.y + o.h);
+    // Über Wasser fliegen Kugeln hinweg.
+    const inside = () => this.obstacles.find((o) => o.kind !== "teich" && b.x > o.x && b.x < o.x + o.w && b.y > o.y && b.y < o.y + o.h);
     const hit = (o: Obstacle | undefined) => {
       b.bounces++;
+      if (o?.kind === "kristall") {
+        b.vx = clamp(b.vx * 1.35, -FASTEST, FASTEST);
+        b.vy = clamp(b.vy * 1.35, -FASTEST, FASTEST);
+      }
+      if (b.bomb) {
+        b.max = -1;
+        if (real) return this.blast(b.x, b.y, o?.kind === "pulver" ? [o] : []);
+      }
       if (real && o?.kind === "fass") this.smash(o);
       if (real && o?.kind === "pulver") this.explode(o);
       // Eine getroffene Kuh kehrt beleidigt um.
@@ -390,7 +420,7 @@ export class Querschlaeger implements Game {
       b.y = up ? caught.y - 1 : caught.y + caught.h + 1;
       b.vy = Math.abs(b.vy) * (up ? -1 : 1);
     }
-    return b.bounces <= BOUNCES;
+    return b.bounces <= b.max;
   }
 
   bot(player: PlayerIndex): PlayerInput {
@@ -399,7 +429,7 @@ export class Querschlaeger implements Game {
     const mind = this.brain[player]!;
     const rnd = this.o.random;
     const level = BOTS[this.o.skill];
-    if (this.freeze > 0 || this.party > 0) {
+    if (this.freeze > 0) {
       mind.plan = null;
       mind.wait = 30 + rnd() * 40;
       return { x: 0, y: 0, fire: false, analog: true };
@@ -412,9 +442,9 @@ export class Querschlaeger implements Game {
         mind.plan = null;
         // Wer führt, lässt sich Zeit: so bleibt es spannend.
         mind.wait = level.wait + rnd() * 70 + Math.max(0, this.score[player] - this.score[1 - player]!) * 12;
-        return { x: side, y, fire, analog: true };
+        return { x: Math.abs(y) === 2 ? 0 : side, y: clamp(y, -1, 1), fire, analog: true };
       }
-      return { x: mind.plan.side, y, fire, analog: true };
+      return { x: Math.abs(y) === 2 ? 0 : mind.plan.side, y: clamp(y, -1, 1), fire, analog: true };
     }
     for (const b of this.bullets) {
       if (b.owner === player || Math.sign(me.x - b.x) !== Math.sign(b.vx)) continue;
@@ -428,12 +458,12 @@ export class Querschlaeger implements Game {
       if (t < 26 && Math.abs(dy) < 16) return { x: 0, y: me.y < 40 ? 1 : me.y > H - 40 ? -1 : dy > 0 ? -1 : 1, fire: false, analog: true };
     }
     // Nicht vor den Zug laufen: ist einer nah, runter von den Schienen.
-    const train = this.obstacles.some((o) => onRails(o) && Math.abs(me.x - o.x - o.w / 2) < 32 && o.y + o.h < me.y + BODY_Y && o.y + o.h > me.y - 60);
-    if (train) return { x: me.x < W / 2 ? -1 : 1, y: 0, fire: false, analog: true };
-    if (--mind.wait <= 0 && this.bullets.filter((b) => b.owner === player).length < MAX_BULLETS) {
+    const train = this.obstacles.find((o) => onRails(o) && Math.abs(me.x - o.x - o.w / 2) < 32 && o.y + o.h < me.y + BODY_Y && o.y + o.h > me.y - 60);
+    if (train) return { x: me.x < train.x + train.w / 2 ? -1 : 1, y: 0, fire: false, analog: true };
+    if (--mind.wait <= 0 && this.loaded(player)) {
       // Der Computer rechnet höchstens zwei Abpraller voraus und schießt öfter auch mal daneben.
       const side = foe.x < me.x ? -1 : 1;
-      const good = [-1, 0, 1].filter((aim) => {
+      const good = [UP, -1, 0, 1, DOWN].filter((aim) => {
         const b = this.aimBullet(me, player, aim, side);
         for (let t = 0; t < 130 && this.step(b, false) && b.bounces < 3; t++) if (this.touches(b, foe)) return true;
         return false;
@@ -467,10 +497,9 @@ export class Querschlaeger implements Game {
   }
 
   /** Sonnenuntergang: der Sieger groß in der Mitte, der Verlierer trottet davon. */
-  private drawParty(g: CanvasRenderingContext2D): void {
-    const t = this.party;
+  ending(g: CanvasRenderingContext2D, t: number): void {
     const winner = this.score[0] > this.score[1] ? 0 : 1;
-    ["#3a1740", "#6b2148", "#a8324a", "#dd5a3f", "#f58b45", "#ffb95c"].forEach((c, i) => rect(g, c, 0, i * 28, W, 29));
+    sky(g, ["#3a1740", "#6b2148", "#a8324a", "#dd5a3f", "#f58b45", "#ffb95c"], 168);
     // Untergehende Sonne in Pixelstreifen
     const sun = 96 + Math.min(t, 300) * 0.12;
     for (let dy = -46; dy < 46; dy += 2) {
@@ -489,7 +518,7 @@ export class Querschlaeger implements Game {
     // Sieger springt vor Freude und wirft den Hut
     const grow = Math.min(1, t / 40);
     const scale = 1 + 4 * grow * (2 - grow);
-    const jump = t > 40 ? Math.abs(Math.sin(t / 13)) * 14 : 0;
+    const jump = hop(t, 14);
     const toss = t > 60 ? ((t - 60) % 90) / 60 : 0;
     const flying = toss > 0 && toss < 1;
     g.save();
@@ -500,29 +529,23 @@ export class Querschlaeger implements Game {
     (flying ? BARE[winner]! : STAND[winner]![0]!).draw(g, 0, 0, { flip: winner === 1 });
     if (flying) HATS[winner]!.draw(g, 0, -7 - Math.sin(toss * Math.PI) * 14, { flip: winner === 1, steps: Math.floor(toss * 32) });
     g.restore();
-    for (let i = 0; i < 46; i++) {
-      const y = (i * 53 + t * (0.8 + (i % 5) * 0.2)) % (H + 20) - 10 - Math.max(0, 200 - t * 3);
-      rect(g, ["#ffe27a", TEAM[winner], "#ffffff", "#66b765"][i % 4]!, ((i * 71) % W) + Math.sin(t / 15 + i) * 6, y, 3, i % 2 ? 2 : 4);
-    }
-    this.fx.draw(g);
   }
 
   draw(g: CanvasRenderingContext2D): void {
-    if (this.party > 0) return this.drawParty(g);
     rect(g, "#e9bd6b", 0, 0, W, H);
     for (let i = 0; i < 60; i++) rect(g, i % 3 ? "#dba956" : "#f4d08a", (i * 83) % W, 12 + ((i * 47) % (H - 16)), i % 3 ? 5 : 3, 1);
     rect(g, "#a8602a", 0, 0, W, 6);
     rect(g, "#7a4219", 0, 6, W, 2);
     for (let x = 6; x < W; x += 28) rect(g, "#7a4219", x, 0, 4, 8);
-    if (this.obstacles.some(onRails)) {
-      for (let y = 0; y < H; y += 10) rect(g, "#a8763a", 142, y, 36, 4);
-      rect(g, "#6b6474", 148, 0, 2, H);
-      rect(g, "#6b6474", 170, 0, 2, H);
+    for (const { x } of this.obstacles.filter((o) => o.kind === "lok")) {
+      for (let y = 0; y < H; y += 10) rect(g, "#a8763a", x - 4, y, 36, 4);
+      rect(g, "#6b6474", x + 2, 0, 2, H);
+      rect(g, "#6b6474", x + 24, 0, 2, H);
     }
     if (this.crate && (this.crate.life > 120 || this.crate.life % 16 > 6)) this.drawCrate(g, this.crate);
     for (const o of this.obstacles) this.drawObstacle(g, o);
     // Warnlicht, solange die Lok noch oberhalb des Bildes ist
-    if (this.obstacles.some((o) => o.kind === "lok" && o.y > -100 && o.y < 0) && this.tick % 20 < 10) for (const x of [136, 180]) rect(g, "#ff3b1f", x, 10, 5, 5);
+    for (const o of this.obstacles) if (o.kind === "lok" && o.y > -100 && o.y < 0 && this.tick % 20 < 10) for (const x of [o.x - 10, o.x + 33]) rect(g, "#ff3b1f", x, 10, 5, 5);
     this.men.forEach((m, i) => {
       const flip = m.face < 0;
       rect(g, "#c99645", m.x - 6, m.y + (m.down ? 6 : 8), 13, 2);
@@ -532,16 +555,32 @@ export class Querschlaeger implements Game {
         return;
       }
       if (m.aiming) {
-        for (const aim of this.aims(m)) {
-          const b = this.aimBullet(m, i as PlayerIndex, aim);
+        for (const b of this.volley(m, i as PlayerIndex)) {
           for (let t = 3; t < 25; t += 3) rect(g, TEAM[i]!, b.x + b.vx * t, b.y + b.vy * t, 2, 2);
         }
       }
       STAND[i]![Math.floor(m.step / 7) % 2]!.draw(g, m.x, m.y, { flip });
-      const own = EXTRAS.filter((e) => (e === "stern" ? m.star : e === "faecher" ? m.fan > 0 : m.boots));
+      const has: Record<Extra, boolean> = { stern: m.star, faecher: m.fan > 0, stiefel: m.boots, hufeisen: m.luck, colt: m.twin, dynamit: m.bomb, uhr: false };
+      const own = EXTRAS.filter((e) => has[e]);
+      // Gebremst: Schneckenspur aus Punkten unter den Füßen
+      if (m.slow > 0) for (let n = 0; n < 3; n++) if ((this.tick >> 3) % 4 > n) rect(g, "#7a4ab0", m.x - 7 + n * 6, m.y + 11, 3, 3);
       own.forEach((e, n) => ICONS[e].draw(g, m.x + (n - (own.length - 1) / 2) * 10, m.y - 15));
     });
-    for (const b of this.bullets) drawShot(g, b);
+    for (const b of this.bullets) {
+      drawShot(g, b);
+      if (b.bomb) rect(g, this.tick % 6 < 3 ? "#ffe27a" : "#ff3b1f", b.x - 1, b.y - 7, 3, 3);
+    }
+    // Nach einem Treffer steht der Spielstand groß im Bild.
+    if (this.freeze > 0 || this.result) {
+      for (const [i, x] of [[0, W / 2 - 62], [1, W / 2 + 62]] as const) {
+        for (const d of [-3, 3]) {
+          drawNumber(g, this.score[i], x + d, 62, 11, "#fffdf0");
+          drawNumber(g, this.score[i], x, 62 + d, 11, "#fffdf0");
+        }
+        drawNumber(g, this.score[i], x, 62, 11, TEAM[i]);
+      }
+      for (const y of [50, 68]) rect(g, "#5a3015", W / 2 - 4, y, 8, 8);
+    }
     this.fx.draw(g);
   }
 
@@ -577,6 +616,39 @@ export class Querschlaeger implements Game {
         for (let c = row % 2 ? 4 : 8; c < w; c += 8) rect(g, "#8f4a2c", x + c, y + row * 5, 1, Math.min(4, h - 3 - row * 5));
       }
       rect(g, "#e59c6c", x, y, w, 1);
+    } else if (o.kind === "tisch") {
+      rect(g, "#c99645", x + 1, y + h - 1, w - 2, 3);
+      rect(g, "#6e3c1c", x + 3, y, w - 6, h);
+      rect(g, "#6e3c1c", x, y + 3, w, h - 6);
+      rect(g, "#a8602a", x + 3, y, w - 6, h - 4);
+      rect(g, "#a8602a", x + 1, y + 3, w - 2, h - 9);
+      rect(g, "#fffdf0", x + 5, y + 4, 4, 5);
+      rect(g, "#d4301c", x + 6, y + 5, 2, 2);
+      rect(g, "#fffdf0", x + 10, y + 6, 4, 5);
+      rect(g, "#66b765", x + w - 6, y + 2, 3, 6);
+    } else if (o.kind === "kutsche") {
+      for (const wx of [x - 1, x + w - 3]) for (const wy of [y + 3, y + h - 13]) {
+        rect(g, "#4a2416", wx, wy, 4, 10);
+        rect(g, "#c98a3c", wx + 1, wy + (Math.floor(this.tick / 6) % 3) * 3, 2, 2);
+      }
+      rect(g, "#7a2418", x + 2, y, w - 4, h);
+      rect(g, "#b8402a", x + 4, y + 2, w - 8, h - 4);
+      rect(g, "#ffe27a", x + 4, y + 10, w - 8, 2);
+      rect(g, "#ffe27a", x + 4, y + h - 12, w - 8, 2);
+      rect(g, "#5a3015", x + 8, y + 15, w - 16, h - 30);
+    } else if (o.kind === "kristall") {
+      rect(g, "#3f7fa8", x + 2, y + 4, w - 4, h - 4);
+      rect(g, "#3f7fa8", x, y + 9, w, h - 12);
+      rect(g, "#7fd4ea", x + 4, y, w - 8, h - 3);
+      rect(g, "#7fd4ea", x + 1, y + 10, 3, h - 14);
+      rect(g, "#e4fbff", x + 5, y + 2, 2, h - 8);
+      if ((this.tick + x * 3) % 70 < 12) rect(g, "#ffffff", x + w - 5, y + 5, 3, 3);
+    } else if (o.kind === "teich") {
+      rect(g, "#6f9a4a", x + 8, y - 2, w - 16, h + 4);
+      rect(g, "#6f9a4a", x - 2, y + 8, w + 4, h - 16);
+      rect(g, "#3f9fc0", x + 9, y, w - 18, h);
+      rect(g, "#3f9fc0", x, y + 9, w, h - 18);
+      for (let i = 0; i < 9; i++) rect(g, "#a8ecec", x + 6 + ((i * 23 + Math.floor(this.tick / 12)) % (w - 20)), y + 12 + ((i * 17) % (h - 24)), 8, 1);
     } else if (o.kind === "grab") {
       rect(g, "#c99645", x - 1, y + h - 2, w + 2, 3);
       rect(g, "#8a8794", x, y + 3, w, h - 3);

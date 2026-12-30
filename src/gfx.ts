@@ -58,6 +58,18 @@ export class Sprite {
 export const mirror = (rows: readonly string[]) =>
   rows.map((r) => r + [...r.slice(0, -1)].reverse().join(""));
 
+const DIGITS = ["111101101101111", "010110010010111", "111001111100111", "111001111001111", "101101111001001", "111100111001111", "111100111101111", "111001010010010", "111101111101111", "111101111001111"];
+/** Zahl aus 3 × 5 Klötzchen je Ziffer, mittig auf (x, y). */
+export function drawNumber(g: CanvasRenderingContext2D, n: number, x: number, y: number, size: number, color: string): void {
+  const text = String(n);
+  const left = x - ((text.length * 4 - 1) * size) / 2;
+  [...text].forEach((d, k) =>
+    [...DIGITS[Number(d)]!].forEach((on, i) => {
+      if (on === "1") rect(g, color, left + (k * 4 + (i % 3)) * size, y + (Math.floor(i / 3) - 2.5) * size, size, size);
+    }),
+  );
+}
+
 export function rect(g: CanvasRenderingContext2D, color: string, x: number, y: number, w: number, h: number): void {
   g.fillStyle = color;
   g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));

@@ -1,5 +1,6 @@
 import { t } from "../i18n";
 import { clamp, H, W, type Game, type GameOptions, type GameResult, type Hud, type PlayerIndex, type PlayerInput } from "../game";
+import { big, grow, hop } from "../finale";
 import { mirror, Particles, rect, Sprite } from "../gfx";
 
 const COLS = 11;
@@ -246,7 +247,6 @@ export class Mottenkugel implements Game {
 
   private end(title: string): void {
     const total = this.score[0] + this.score[1];
-    this.o.sound("lose");
     const text = this.o.players === 2 ? t(`Rot ${this.score[0]}, Blau ${this.score[1]}: zusammen ${total} Punkte`, `Red ${this.score[0]}, Blue ${this.score[1]}: ${total} points together`) : t(`${total} Punkte in Schwarm ${this.level}`, `${total} points in swarm ${this.level}`);
     this.result = { title, text, record: total };
   }
@@ -266,6 +266,36 @@ export class Mottenkugel implements Game {
     const target = targets.reduce((a, b) => (cost(b) < cost(a) ? b : a));
     const dx = target.x - me.x;
     return { x: clamp(dx / 4, -1, 1), y: 0, fire: Math.abs(dx) < 5, analog: true };
+  }
+
+  /** Rekord: Die Motten umkreisen friedlich die Glühbirne. Sonst fressen sie den großen Pullover auf. */
+  ending(g: CanvasRenderingContext2D, t: number, happy: boolean): void {
+    rect(g, "#2f1a45", 0, 0, W, H);
+    for (let x = 0; x < W; x += 40) rect(g, "#36204e", x, 0, 20, H);
+    if (happy) for (let r = 5; r > 0; r--) rect(g, ["#8a6a58", "#6d4f58", "#573d56", "#472f53", "#3c2650"][r - 1]!, W / 2 - r * 24, 78 - r * 17, r * 48, r * 34);
+    rect(g, "#8a5a3a", 0, 214, W, H);
+    rect(g, "#a9764c", 0, 214, W, 3);
+    const moth = (i: number, x: number, y: number, scale: number) => big(g, KINDS[i % 3]!.sprites[Math.floor(t / 7 + i) % 2]!, x, y, scale);
+    if (happy) {
+      rect(g, "#1c1030", W / 2 - 1, 0, 2, 44);
+      big(g, LAMP, W / 2, 106, 6, { steps: 16 });
+      for (let i = 0; i < 14; i++) {
+        const a = t / (34 + (i % 3) * 8) + i * 0.9;
+        moth(i, W / 2 + Math.cos(a) * (70 + (i % 4) * 18), 92 + Math.sin(a) * (40 + (i % 3) * 10), i % 2 ? 1 : 2);
+      }
+    } else {
+      const { w, s } = PULLI_COLORS[(this.level - 1) % PULLI_COLORS.length]!;
+      rect(g, "#c9b8dd", 0, 44, W, 2);
+      PULLI.forEach((line, y) =>
+        [...line].forEach((c, x) => {
+          // Die Löcher fressen sich in wirrer Reihenfolge durch die Wolle.
+          if (c !== "." && ((x * 37 + y * 61 + x * y * 7) % 100) / 100 > (t - 40) / 380) rect(g, c === "w" ? w : s, 76 + x * 8, 48 + y * 10, 8, 10);
+        }),
+      );
+      for (let i = 0; i < 12; i++) moth(i, W / 2 + Math.sin(t / 40 + i * 1.7) * 92, 112 + Math.cos(t / 31 + i * 2.3) * 52, i % 3 ? 2 : 3);
+    }
+    const n = this.o.players;
+    for (let i = 0; i < n; i++) big(g, CANNON[i]!, (W * (i + 1)) / (n + 1), 214 - (happy ? hop(t, 20, i) : 0), happy ? 1 + 3 * grow(t) : 2, happy ? {} : { steps: Math.sin(t / 25) > 0 ? 1 : -1 });
   }
 
   draw(g: CanvasRenderingContext2D): void {

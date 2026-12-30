@@ -594,6 +594,9 @@ footer details p {
   font: 400 2.1rem/1 var(--dick);
   font-variant-numeric: tabular-nums;
 }
+.hud[data-game="querschlaeger"] .score b {
+  font-size: 3rem;
+}
 .score .lives {
   font-size: 1.5rem;
   line-height: 1;
@@ -804,7 +807,7 @@ footer details p {
     gap: 0.25rem;
     padding-inline: 0.25rem;
   }
-  [data-playing="2"] .hud .score b {
+  [data-playing="2"] .hud:not([data-game="querschlaeger"]) .score b {
     font-size: 1.5rem;
   }
   [data-playing="2"] .hud .score.blue {

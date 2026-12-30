@@ -2,6 +2,7 @@ import "@fontsource/bagel-fat-one/latin.css";
 import "@fontsource-variable/familjen-grotesk/wght.css";
 import "./style.css";
 import { H, IDLE, W, type Game, type PlayerIndex, type Skill } from "./game";
+import { Finale } from "./finale";
 import { GAMES, type GameInfo } from "./games";
 import { english, t } from "./i18n";
 import { clearInput, listenKeys, listenPad, readInput } from "./input";
@@ -52,6 +53,9 @@ let previewOn = !calm.matches;
 /** Bilder Rauschen beim Umschalten des Senders. */
 let flicker = 0;
 let ended = 0;
+/** Schlussszene, läuft zwischen dem letzten Spielzug und dem Ergebnisfenster. */
+let finale: Finale | null = null;
+let outcome = { text: "", isRecord: false };
 /** Gesetzt, solange auf zwei Geräten gespielt wird. */
 let online: Session | null = null;
 
@@ -60,6 +64,7 @@ const recordKey = (i: GameInfo, p: number) => `rekord.${i.id}.${p}.${SKILLS[skil
 function startDemo(): void {
   mode = "demo";
   ended = 0;
+  finale = null;
   game = info.create({ skill: 1, players: info.duel ? 2 : 1, sound: () => {}, random: Math.random });
   // Kurz vorspielen, damit auch das Standbild etwas zeigt.
   for (let i = 0; i < 200; i++) game.update([game.bot(0), game.bot(1)]);
@@ -117,6 +122,7 @@ function play(count: 1 | 2, random: () => number = Math.random): void {
   if (mode === "demo") history.pushState({ playing: true }, "");
   mode = "play";
   ended = 0;
+  finale = null;
   flicker = calm.matches ? 0 : 14;
   // Auf zwei Geräten hat jedes nur eine Steuerung, wie beim Spiel allein.
   const padCount = online ? 1 : players;
@@ -159,6 +165,7 @@ function showOverlay(title: string, text: string, action: string, record = false
 
 /** remote: Das andere Gerät hat Pause gemacht. */
 function pause(remote = false): void {
+  if (mode === "play" && finale && !remote) return finish(); // Pause überspringt die Schlussszene
   if (mode !== "play" || game.result) return;
   if (!remote) online?.pause();
   mode = "paused";
@@ -175,9 +182,9 @@ function resume(remote = false): void {
   ($("#again") as HTMLElement).blur();
 }
 
-function finish(): void {
+/** Spiel vorbei: Rekord sofort sichern, falls jemand während der Schlussszene geht. */
+function startFinale(): void {
   const result = game.result!;
-  mode = "over";
   let text = result.text;
   let isRecord = false;
   if (result.record !== null) {
@@ -189,11 +196,27 @@ function finish(): void {
       text += t(". Neuer Rekord!", ". New high score!");
     } else text += `. ${t("Rekord", "High score")}: ${digits(best)}`;
   }
-  showOverlay(result.title, text, t("Noch mal", "Play again"), isRecord);
+  outcome = { text, isRecord };
+  const [a, b] = game.hud.scores;
+  const lost = result.record !== null ? !isRecord : players === 1 && b !== null && b > a;
+  finale = new Finale(game, !lost, playSound, calm.matches);
+}
+
+/** Nach dem letzten Zug: kurz stehen lassen, Schlussszene zeigen, dann das Ergebnis. */
+function wrapUp(fire: boolean): void {
+  if (!finale) {
+    if (++ended > 40) startFinale();
+  } else if (finale.update(fire)) finish();
+}
+
+function finish(): void {
+  mode = "over";
+  showOverlay(game.result!.title, outcome.text, t("Noch mal", "Play again"), outcome.isRecord);
 }
 
 function updateHud(): void {
-  const { scores, lives, middle, clock } = game.hud;
+  const { scores, lives, clock, ...hudNow } = game.hud;
+  const middle = finale ? game.result!.title : hudNow.middle;
   const set = (el: HTMLElement, text: string) => {
     if (el.textContent !== text) el.textContent = text;
   };
@@ -215,8 +238,9 @@ function step(): void {
   else if (mode === "play") {
     const alone = players === 1;
     const second = alone ? (info.duel ? game.bot(1) : IDLE) : readInput(1, false);
-    game.update([readInput(0, alone), second]);
-    if (game.result && ++ended > 55) finish();
+    const first = readInput(0, alone);
+    game.update([first, second]);
+    if (game.result) wrapUp(first.fire || (!alone && second.fire));
   }
 }
 
@@ -225,7 +249,7 @@ function stepOnline(session: Session): void {
     session.flush();
     if (mode !== "play") return;
     game.update([IDLE, IDLE]);
-    if (++ended > 55) finish();
+    wrapUp(readInput(0, true).fire);
     return;
   }
   const inputs = session.next(readInput(0, true));
@@ -260,7 +284,7 @@ function frame(now: number): void {
   }
   if (!moved) return;
   if (flicker > 0) return drawNoise();
-  game.draw(g);
+  (finale ?? game).draw(g);
   if (mode !== "demo") updateHud();
 }
 

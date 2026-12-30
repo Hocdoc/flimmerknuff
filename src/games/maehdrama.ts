@@ -1,5 +1,6 @@
 import { t } from "../i18n";
 import { type Game, type GameOptions, type GameResult, type Hud, type PlayerIndex, type PlayerInput } from "../game";
+import { big, smoke } from "../finale";
 import { mirror, Particles, rect, Sprite } from "../gfx";
 
 const CELL = 16;
@@ -279,7 +280,6 @@ export class Maehdrama implements Game {
   }
 
   private end(): void {
-    this.o.sound("lose");
     const [a, b] = this.score;
     if (this.o.players === 1) this.result = { title: t("Motorschaden!", "Engine failure!"), text: t(`${a} Punkte bis Garten ${this.level}`, `${a} points, reached garden ${this.level}`), record: a };
     else this.result = { title: a === b ? t("Unentschieden!", "It's a draw!") : a > b ? t("Rot mäht besser!", "Red mows better!") : t("Blau mäht besser!", "Blue mows better!"), text: t(`Rot ${a}, Blau ${b}`, `Red ${a}, Blue ${b}`), record: Math.max(a, b) };
@@ -315,6 +315,49 @@ export class Maehdrama implements Game {
 
   private gap(x: number, y: number, threats: { x: number; y: number }[]): number {
     return Math.min(99, ...threats.map((t) => Math.hypot(t.x - x, t.y - y)));
+  }
+
+  /** Gewonnen: Der Mäher zieht letzte Bahnen, die Maulwürfe winken. Sonst tanzen sie um den qualmenden Motor. */
+  ending(g: CanvasRenderingContext2D, t: number, happy: boolean): void {
+    rect(g, "#5c9c3f", 0, 0, 320, 240);
+    for (let i = 0; i < 260; i++) rect(g, i % 2 ? "#4f8a36" : "#73b551", (i * 67) % 320, (i * 43) % 240, 1, 7);
+    const [a, b] = this.score;
+    const best = this.o.players === 2 && b > a ? 1 : 0;
+    const mole = (x: number, y: number, scale: number, n: number) => {
+      const up = Math.abs(Math.sin(t / 11 + n)) * 10;
+      rect(g, "#7a4a2a", x - scale * 8, y - 5, scale * 16, 12);
+      rect(g, "#2a1420", x - scale * 5, y - 3, scale * 10, 5);
+      big(g, MOLE[Math.floor(t / 9 + n) % 2]!, x, y - up, scale);
+    };
+    if (happy) {
+      const lane = 74;
+      const pos = t * 2.6;
+      const row = Math.floor(pos / 400);
+      const along = (pos % 400) - 40;
+      const x = row % 2 ? 320 - along : along;
+      for (let r = 0; r <= row && r < 3; r++) {
+        const from = r < row || row % 2 === 0 ? 0 : x;
+        const to = r < row || row % 2 ? 320 : x;
+        rect(g, r % 2 ? "#c3dc7c" : "#cfe58c", from, 12 + r * lane, to - from, 62);
+      }
+      for (const [i, mx] of [46, 126, 206, 286].entries()) mole(mx, 86 + (i % 2) * lane, 2, i);
+      if (row < 3) {
+        big(g, MOWERS[best]!, x, 12 + row * lane + 57, 4, { steps: row % 2 ? 16 : 0 });
+        for (let i = 0; i < 8; i++) rect(g, i % 2 ? "#7cc05a" : "#4f9440", x + (row % 2 ? 1 : -1) * (24 + ((t * 3 + i * 9) % 34)), 20 + row * lane + ((i * 17 + t) % 50), 3, 3);
+      }
+      return;
+    }
+    rect(g, "#c3dc7c", 90, 66, 140, 108);
+    for (let i = 0; i < 9; i++) {
+      const at = t / 60 + (i / 9) * 2 * Math.PI;
+      mole(160 + Math.cos(at) * 118, 134 + Math.sin(at) * 84, i % 3 ? 2 : 3, i);
+    }
+    const two = this.o.players === 2;
+    for (let i = 0; i < this.o.players; i++) {
+      const x = two ? 126 + i * 68 : 160;
+      big(g, MOWERS[i]!, x + (t % 6 < 3 ? 0 : 1), two ? 142 : 152, two ? 3 : 5, { steps: i ? 17 : 1 });
+      smoke(g, x, 112, t + i * 20);
+    }
   }
 
   draw(g: CanvasRenderingContext2D): void {

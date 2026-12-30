@@ -1,5 +1,6 @@
 import { t } from "../i18n";
 import { clamp, duelResult, H, W, type Game, type GameOptions, type GameResult, type Hud, type PlayerIndex, type PlayerInput } from "../game";
+import { big, grow, hop, sky } from "../finale";
 import { Particles, rect, Sprite, TEAM } from "../gfx";
 
 /** Gewonnene Runden bis zum Sieg. */
@@ -191,7 +192,6 @@ export class Rutschruepel implements Game {
     this.o.sound("splash");
     if (Math.max(...this.score) < GOAL) return;
     this.result = duelResult(this.score, this.o.players);
-    this.o.sound(this.o.players === 1 && this.score[1] > this.score[0] ? "lose" : "win");
   }
 
   private nextRound(): void {
@@ -337,6 +337,46 @@ export class Rutschruepel implements Game {
       }
     }
     return best;
+  }
+
+  /** Polarlicht: Der Sieger hüpft auf dem Eisblock, der Verlierer treibt vorbei, Fische springen. */
+  ending(g: CanvasRenderingContext2D, t: number): void {
+    const winner = this.score[0] > this.score[1] ? 0 : 1;
+    sky(g, ["#131a3c", "#182449", "#1d3057", "#244066"], 150);
+    for (let i = 0; i < 40; i++) rect(g, "#dff2f8", (i * 83) % W, (i * 37) % 120, i % 7 ? 1 : 2, i % 7 ? 1 : 2);
+    for (let x = 0; x < W; x += 5) {
+      const y = 34 + Math.sin(x / 34 + t / 40) * 14 + Math.sin(x / 13 - t / 60) * 5;
+      rect(g, "#2f8f7c", x, y, 5, 38);
+      rect(g, "#58c79a", x, y + 6, 5, 18);
+      rect(g, "#a8efc0", x, y + 12, 5, 4);
+    }
+    for (const [x, w, h] of [[0, 60, 34], [44, 40, 20], [232, 52, 26], [272, 60, 44]] as const) {
+      rect(g, "#8cc4da", x, 150 - h, w, h);
+      rect(g, "#c3e3ee", x + 4, 150 - h, w - 14, h - 6);
+    }
+    rect(g, "#1f7394", 0, 150, W, H);
+    for (let i = 0; i < 40; i++) rect(g, i % 3 ? "#2c86a8" : "#4fa3c0", ((i * 71 + t * 0.3) % (W + 14)) - 14, 154 + ((i * 47) % 84), 14, 1);
+    // Springende Fische im Bogen
+    for (let i = 0; i < 3; i++) {
+      const f = ((t + i * 47) % 140) / 70;
+      if (f > 1) continue;
+      const x = 34 + i * 108 + f * 44;
+      const y = 178 - Math.sin(f * Math.PI) * 52;
+      rect(g, "#f0a030", x - 6, y - 3, 12, 6);
+      rect(g, "#f0a030", x - 10, y - 5, 4, 10);
+      rect(g, "#2a1420", x + 3, y - 2, 2, 2);
+    }
+    rect(g, "#5fa6c2", 96, 218, 128, 14);
+    rect(g, "#8cc4da", 96, 206, 128, 14);
+    rect(g, "#eaf6fa", 96, 196, 128, 12);
+    const jump = hop(t, 18);
+    rect(g, "#b4d6e3", W / 2 - 34 + jump, 198, 68 - jump * 2, 5);
+    big(g, STANDING[winner]!, W / 2, 202 - jump, 1 + 5 * grow(t), { flip: Math.floor(t / 80) % 2 === 1, steps: jump > 2 ? (Math.floor(t / 7) % 2 ? 1 : -1) : 0 });
+    const x = 300 - t * 0.65;
+    const bob = Math.sin(t / 9) * 2;
+    big(g, SWIMMING[1 - winner]!, x, 226 + bob, 2, { flip: true });
+    rect(g, "#8fd0e4", x - 20, 224 + bob, 40, 2);
+    rect(g, "#1f7394", x - 18, 226 + bob, 36, 3);
   }
 
   draw(g: CanvasRenderingContext2D): void {

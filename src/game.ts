@@ -48,6 +48,8 @@ export interface Game {
   /** Ein Schritt, 60-mal pro Sekunde. */
   update(inputs: readonly [PlayerInput, PlayerInput]): void;
   draw(g: CanvasRenderingContext2D): void;
+  /** Schlussszene nach dem Ergebnis, t zählt die Schritte. happy: gewonnen oder neuer Rekord. */
+  ending(g: CanvasRenderingContext2D, t: number, happy: boolean): void;
   /** Eingabe eines Computerspielers. */
   bot(player: PlayerIndex): PlayerInput;
   readonly hud: Hud;

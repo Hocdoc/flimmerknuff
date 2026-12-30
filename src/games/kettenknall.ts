@@ -1,5 +1,6 @@
 import { t } from "../i18n";
 import { angleTo, clamp, duelResult, H, W, type Game, type GameOptions, type GameResult, type Hud, type PlayerIndex, type PlayerInput } from "../game";
+import { big, grow, smoke } from "../finale";
 import { drawShot, Particles, rect, Sprite, TEAM } from "../gfx";
 
 /** Spielzeit in Schritten: 2 Minuten 16 Sekunden. */
@@ -119,7 +120,6 @@ export class Kettenknall implements Game {
   private end(): void {
     this.shells = [];
     this.result = duelResult(this.score, this.o.players);
-    this.o.sound(this.o.players === 1 && this.score[1] > this.score[0] ? "lose" : "win");
   }
 
   private control(t: Tank, i: PlayerIndex, input: PlayerInput): void {
@@ -253,6 +253,47 @@ export class Kettenknall implements Game {
       }
     }
     return null;
+  }
+
+  /** Der Sieger dreht Ehrenrunden und schießt Salut, der Verlierer qualmt. Unentschieden: weiße Fahnen. */
+  ending(g: CanvasRenderingContext2D, t: number): void {
+    rect(g, "#a9c9ad", 0, 0, W, H);
+    for (let i = 0; i < 70; i++) rect(g, "#98bb9d", (i * 71) % W, (i * 53) % H, 6, 2);
+    for (let x = 0; x < W; x += 20) for (const y of [0, H - 14]) {
+      rect(g, "#7c4a5c", x, y, 20, 14);
+      rect(g, "#a06a78", x, y, 9, 6);
+      rect(g, "#a06a78", x + 11, y, 8, 6);
+      rect(g, "#a06a78", x + 4, y + 8, 12, 5);
+    }
+    const [a, b] = this.score;
+    if (a === b) {
+      for (const i of [0, 1] as const) {
+        const x = W / 2 + (i ? 1 : -1) * (150 - grow(t, 70) * 70);
+        big(g, TANKS[i]!, x, 156, 5, { steps: i * 16 });
+        const wave = Math.round(Math.sin(t / 8 + i) * 3);
+        rect(g, "#5a3015", x - 1, 48, 3, 62);
+        rect(g, "#ffffff", x + 2, 48 + wave, 14, 18);
+        rect(g, "#ffffff", x + 16, 48 - wave, 14, 18);
+      }
+      return;
+    }
+    const winner = a > b ? 0 : 1;
+    // Kettenspuren der Ehrenrunde
+    for (let i = 0; i < 90; i++) {
+      const at = (i / 90) * 2 * Math.PI;
+      if (at < t / 45) for (const r of [0.86, 1.14]) rect(g, "#7fa386", W / 2 + Math.cos(at) * 92 * r - 2, 120 + Math.sin(at) * 62 * r - 2, 5, 4);
+    }
+    big(g, TANKS[1 - winner]!, W / 2, 141, 3, { steps: 5 });
+    smoke(g, W / 2, 116, t);
+    const way = t / 45;
+    const x = W / 2 + Math.cos(way) * 92;
+    const y = 120 + Math.sin(way) * 62;
+    const heading = Math.atan2(Math.cos(way) * 62, -Math.sin(way) * 92);
+    const dx = Math.cos(heading);
+    const dy = Math.sin(heading);
+    const shot = t % 50;
+    if (t > 50) for (const s of [0, 1]) drawShot(g, { x: x + dx * (38 + shot * 5) - dy * s * 6, y: y + dy * (38 + shot * 5) + dx * s * 6, vx: dx * 3, vy: dy * 3, owner: winner });
+    big(g, TANKS[winner]!, x, y + 28, 4, { steps: Math.round((heading / (2 * Math.PI)) * 32) });
   }
 
   draw(g: CanvasRenderingContext2D): void {
