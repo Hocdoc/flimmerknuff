@@ -3,6 +3,7 @@ import { H, IDLE, W, type Game, type Skill } from "../src/game";
 import { GAMES, type GameId } from "../src/games";
 import { Kettenknall, MATCH } from "../src/games/kettenknall";
 import { COLS, Maehdrama, makeGarden, ROWS } from "../src/games/maehdrama";
+import { BOTTOM, Mondmoebel } from "../src/games/mondmoebel";
 import { Mottenkugel } from "../src/games/mottenkugel";
 import { GOAL as ROUNDS, Nummernnatter } from "../src/games/nummernnatter";
 import { GOAL, MAX_BULLETS, Querschlaeger } from "../src/games/querschlaeger";
@@ -324,5 +325,76 @@ describe("Rutschrüpel", () => {
     expect(rounds[0]).toBeGreaterThan(rounds[1]!);
     expect(rounds[1]).toBeGreaterThan(rounds[2]!);
     expect(rounds[1]).toBeGreaterThan(0.15);
+  });
+});
+
+describe("Mondmöbel", () => {
+  /** Setzt das Taxi knapp über einen Stellplatz und lässt es mit diesem Tempo aufkommen. */
+  const land = (vy: number, dx = 0) => {
+    const game = new Mondmoebel(options(1, 3));
+    const pad = game.pads[0]!;
+    Object.assign(game.taxis[0]!, { state: "fly", x: pad.x + pad.w / 2 + dx, y: pad.y - BOTTOM - 0.1, vx: 0, vy });
+    game.update([IDLE, IDLE]);
+    return { game, pad };
+  };
+  it("nimmt sanfte Landungen an, butterweiche zählen mehr", () => {
+    const soft = land(0.5);
+    const gentle = land(0.2);
+    expect(soft.pad.full).not.toBeNull();
+    expect(soft.game.lives[0]).toBe(3);
+    expect(gentle.game.score[0] - soft.game.score[0]).toBe(100 * gentle.pad.stars);
+  });
+  it("zerlegt die Möbel bei zu viel Tempo und neben dem Stellplatz", () => {
+    for (const { game, pad } of [land(1), land(0.2, 20)]) {
+      expect(pad.full).toBeNull();
+      expect(game.lives[0]).toBe(2);
+      expect(game.score[0]).toBe(0);
+    }
+  });
+  it("gibt ohne Sprit keinen Schub mehr", () => {
+    const game = new Mondmoebel(options(1));
+    const [taxi] = game.taxis;
+    Object.assign(taxi!, { state: "fly", fuel: 0 });
+    game.update([{ x: 1, y: -1, fire: true, analog: true }, IDLE]);
+    expect(taxi!.vy).toBeGreaterThan(0);
+    expect(taxi!.vx).toBe(0);
+  });
+  it("baut nur ebene Stellplätze im Bild, breit genug und ohne Überschneidung", () => {
+    for (let seed = 1; seed <= 100; seed++)
+      for (const players of [1, 2] as const) {
+        const { pads, ground } = new Mondmoebel(options(players, seed));
+        expect(pads).toHaveLength(players === 2 ? 4 : 3);
+        pads.forEach((p, i) => {
+          for (let x = p.x; x < p.x + p.w; x++) expect(ground[x]).toBe(p.y);
+          expect(p.x + p.w).toBeLessThan(pads[i + 1]?.x ?? W);
+        });
+        for (const y of ground) expect(y).toBeGreaterThan(70);
+      }
+  });
+  it("endet immer, wird von Stufe zu Stufe schwerer und ist ohne Abstürze zu schaffen", () => {
+    const levels = ([0, 1, 2] as const).map((skill) => {
+      let sum = 0;
+      for (let seed = 1; seed <= 12; seed++) {
+        const game = new Mondmoebel(options(1, seed, skill));
+        playOut(game, 60 * 60 * 40);
+        expect(game.result).not.toBeNull();
+        expect(game.result!.record).toBe(game.score[0]);
+        sum += game.level;
+      }
+      return sum / 12;
+    });
+    expect(levels[0]).toBeGreaterThan(levels[1]!);
+    expect(levels[1]).toBeGreaterThan(levels[2]!);
+    expect(levels[2]).toBeGreaterThan(2);
+  });
+  it("lässt zu zweit weiterspielen, wenn eine Person ausgeschieden ist", () => {
+    const game = new Mondmoebel(options(2, 4));
+    for (let t = 0; t < 60 * 60 && game.lives[0] > 0; t++) game.update([IDLE, game.bot(1)]);
+    expect(game.lives[0]).toBe(0);
+    expect(game.result).toBeNull();
+    playOut(game, 60 * 60 * 40);
+    expect(game.score[0]).toBe(0);
+    expect(game.score[1]).toBeGreaterThan(0);
+    expect(game.result?.title).toBe("Blau gewinnt!");
   });
 });

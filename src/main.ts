@@ -260,7 +260,7 @@ for (const item of GAMES) {
 
 /** Etiketten: Ausschnitte aus echten Spielbildern. */
 function drawLabels(): void {
-  const crop = { mottenkugel: [28, 22], querschlaeger: [32, 110], kettenknall: [10, 94], maehdrama: [100, 94], nummernnatter: [58, 110], rutschruepel: [62, 92] } as const;
+  const crop = { mottenkugel: [28, 22], querschlaeger: [32, 110], kettenknall: [10, 94], maehdrama: [100, 94], nummernnatter: [58, 110], rutschruepel: [62, 92], mondmoebel: [100, 2] } as const;
   const full = document.createElement("canvas");
   full.width = W;
   full.height = H;
@@ -374,7 +374,7 @@ useTouch(matchMedia("(pointer: coarse)").matches);
 addEventListener("pointerdown", (e) => e.pointerType === "touch" && useTouch(true), true);
 
 if (english) {
-  if (!linked) document.title = "Flimmerknuff: six retro video games for one or two players";
+  if (!linked) document.title = "Flimmerknuff: seven retro video games for one or two players";
   $(".hud .fullscreen").setAttribute("aria-label", "Fullscreen");
 }
 applySound();

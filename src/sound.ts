@@ -1,5 +1,5 @@
 /** Alle Geräusche entstehen im Browser, es gibt keine Audiodateien. */
-export type SoundName = "shoot" | "bounce" | "hit" | "boom" | "tick" | "mow" | "pick" | "water" | "turn" | "slide" | "splash" | "win" | "lose";
+export type SoundName = "shoot" | "bounce" | "hit" | "boom" | "tick" | "mow" | "pick" | "water" | "turn" | "slide" | "splash" | "burn" | "win" | "lose";
 
 let audio: AudioContext | null = null;
 let output: AudioNode | null = null;
@@ -74,6 +74,7 @@ const SOUNDS: Record<SoundName, () => void> = {
   },
   turn: () => tone("square", 330, 300, 0.035, 0.03),
   slide: () => noise(3200, 0.22, 0.12),
+  burn: () => noise(700, 0.13, 0.07),
   splash: () => {
     noise(6000, 0.6, 0.22);
     tone("sine", 420, 90, 0.3, 0.12);

@@ -2,12 +2,13 @@ import { t } from "../i18n";
 import type { Game, GameOptions } from "../game";
 import { Kettenknall } from "./kettenknall";
 import { Maehdrama } from "./maehdrama";
+import { Mondmoebel } from "./mondmoebel";
 import { Mottenkugel } from "./mottenkugel";
 import { Nummernnatter } from "./nummernnatter";
 import { Querschlaeger } from "./querschlaeger";
 import { Rutschruepel } from "./rutschruepel";
 
-export type GameId = "mottenkugel" | "querschlaeger" | "kettenknall" | "maehdrama" | "nummernnatter" | "rutschruepel";
+export type GameId = "mottenkugel" | "querschlaeger" | "kettenknall" | "maehdrama" | "nummernnatter" | "rutschruepel" | "mondmoebel";
 
 export interface GameInfo {
   id: GameId;
@@ -98,5 +99,17 @@ export const GAMES: readonly GameInfo[] = [
     duel: true,
     records: [],
     create: (o) => new Rutschruepel(o),
+  },
+  {
+    id: "mondmoebel",
+    name: "Mondmöbel",
+    text: t("Umzug auf dem Mond. Setz Sofa, Klavier und Badewanne sanft auf die Stellplätze, bevor der Sprit ausgeht. Schmale Plätze haben mehr Sterne und bringen mehr Punkte, butterweiche Landungen zählen doppelt. Bei einem Ausrufezeichen bist du zu schnell. Ab dem dritten Umzug fliegen Meteoriten.", "Moving day on the moon. Set sofa, piano and bathtub down gently on the pads before you run out of fuel. Narrow pads have more stars and give more points, and feather-soft landings count double. An exclamation mark means you're too fast. From the third move on, watch out for meteorites."),
+    one: t("Allein umziehen", "Move alone"),
+    two: t("Um die Wette liefern", "Race each other"),
+    stick: t("hoch gibt Schub, links und rechts steuern", "up for thrust, left and right to steer"),
+    fire: t("Notbremse: viel Schub, kostet viel Sprit", "emergency brake: lots of thrust, burns lots of fuel"),
+    duel: false,
+    records: [1, 2],
+    create: (o) => new Mondmoebel(o),
   },
 ];
