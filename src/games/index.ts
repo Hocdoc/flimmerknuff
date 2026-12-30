@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import type { Game, GameOptions } from "../game";
 import { Kettenknall } from "./kettenknall";
 import { Maehdrama } from "./maehdrama";
@@ -19,6 +20,8 @@ export interface GameInfo {
   fire: string;
   /** Duell: im Einzelspiel steuert der Computer die zweite Figur. */
   duel: boolean;
+  /** Mit wie vielen Personen es Rekorde gibt; Duelle haben keine. */
+  records: readonly (1 | 2)[];
   create: (o: GameOptions) => Game;
 }
 
@@ -26,56 +29,61 @@ export const GAMES: readonly GameInfo[] = [
   {
     id: "mottenkugel",
     name: "Mottenkugel",
-    text: "Ein Mottenschwarm rückt auf deine Pullover vor, Reihe um Reihe tiefer. Je weniger Motten, desto schneller. Die Glühbirne bringt Extrapunkte, 1500 Punkte ein Extraleben. Sind die Motten unten, ist es vorbei.",
-    one: "Allein gegen den Schwarm",
-    two: "Zusammen gegen den Schwarm",
-    stick: "links und rechts laufen",
-    fire: "Mottenkugel werfen, immer nur eine zugleich",
+    text: t("Ein Mottenschwarm rückt auf deine Pullover vor, Reihe um Reihe tiefer. Je weniger Motten, desto schneller. Die Glühbirne bringt Extrapunkte, 1500 Punkte ein Extraleben. Sind die Motten unten, ist es vorbei.", "A swarm of moths marches down on your sweaters, row by row. The fewer there are left, the faster they get. The light bulb gives bonus points, 1500 points an extra life. Once the moths reach the bottom, it's over."),
+    one: t("Allein gegen den Schwarm", "Alone against the swarm"),
+    two: t("Zusammen gegen den Schwarm", "Together against the swarm"),
+    stick: t("links und rechts laufen", "move left and right"),
+    fire: t("Mottenkugel werfen, immer nur eine zugleich", "throw a mothball, only one at a time"),
     duel: false,
+    records: [1, 2],
     create: (o) => new Mottenkugel(o),
   },
   {
     id: "querschlaeger",
     name: "Querschläger",
-    text: "Zwei Cowboys, eine Wüste, jeder hat nur eine Kugel in der Luft. Sie prallt an Zaun, Boden und Hindernissen ab und trägt die Farbe des Schützen. Die eigene tut dir nichts. Wer zuerst 10 Treffer hat, gewinnt.",
-    one: "Gegen den Computer",
-    two: "Gegeneinander",
-    stick: "laufen; bei gedrücktem Feuer hoch, gerade oder runter zielen",
-    fire: "halten zum Zielen, loslassen zum Schießen",
+    text: t("Zwei Cowboys, eine Wüste, jeder hat nur eine Kugel in der Luft. Sie prallt an Zaun, Boden und Hindernissen ab und trägt die Farbe des Schützen. Die eigene tut dir nichts. Wer zuerst 10 Treffer hat, gewinnt.", "Two cowboys, one desert, and only one bullet each in the air. It bounces off the fence, the ground and obstacles and has its shooter's color. Your own can't hurt you. First to 10 hits wins."),
+    one: t("Gegen den Computer", "Against the computer"),
+    two: t("Gegeneinander", "Against each other"),
+    stick: t("laufen; bei gedrücktem Feuer hoch, gerade oder runter zielen", "walk; while holding fire, aim up, straight or down"),
+    fire: t("halten zum Zielen, loslassen zum Schießen", "hold to aim, release to shoot"),
     duel: true,
+    records: [],
     create: (o) => new Querschlaeger(o),
   },
   {
     id: "kettenknall",
     name: "Kettenknall",
-    text: "Panzerduell zwischen Mauern. Jeder hat nur eine Granate in der Luft, sie prallt dreimal ab. Wer getroffen wird, schleudert davon. Nach 2:16 Minuten gewinnen die meisten Treffer.",
-    one: "Gegen den Computer",
-    two: "Gegeneinander",
-    stick: "fahren und drehen; am Handy: leicht ziehen dreht nur",
-    fire: "schießen",
+    text: t("Panzerduell zwischen Mauern. Jeder hat nur eine Granate in der Luft, sie prallt dreimal ab. Wer getroffen wird, schleudert davon. Nach 2:16 Minuten gewinnen die meisten Treffer.", "A tank duel between walls. Each tank has only one shell in the air, and it bounces three times. Whoever gets hit is sent spinning. After 2:16 minutes, the most hits win."),
+    one: t("Gegen den Computer", "Against the computer"),
+    two: t("Gegeneinander", "Against each other"),
+    stick: t("fahren und drehen; am Handy: leicht ziehen dreht nur", "drive and turn; on phones, a light pull only turns"),
+    fire: t("schießen", "shoot"),
     duel: true,
+    records: [],
     create: (o) => new Kettenknall(o),
   },
   {
     id: "maehdrama",
     name: "Mähdrama",
-    text: "Mäh den ganzen Heckengarten, bevor die vier Maulwürfe deinen Rasenmäher erwischen. Eine Gießkanne in der Ecke macht sie kurz wasserscheu, dann fängst du sie. Links geht es hinaus und rechts wieder herein.",
-    one: "Allein mähen",
-    two: "Um die Wette mähen",
-    stick: "fahren",
+    text: t("Mäh den ganzen Heckengarten, bevor die Maulwürfe deinen Rasenmäher erwischen. Eine Gießkanne in der Ecke macht sie kurz wasserscheu, dann fängst du sie. Links geht es hinaus und rechts wieder herein.", "Mow the whole hedge garden before the moles catch your mower. A watering can in the corner makes them shy of water for a while, so you can catch them. Leave on the left and you come back in on the right."),
+    one: t("Allein mähen", "Mow alone"),
+    two: t("Um die Wette mähen", "Race each other"),
+    stick: t("fahren", "drive"),
     fire: "",
     duel: false,
+    records: [1, 2],
     create: (o) => new Maehdrama(o),
   },
   {
     id: "nummernnatter",
     name: "Nummernnatter",
-    text: "Friss die Nummern von 1 bis 9 der Reihe nach. Jede macht dich um so viele Glieder länger, danach geht es schneller von vorn los. Beiß weder dich noch die Wand, auf Leicht ist der Rand offen. Zu zweit gewinnt, wer zuerst 5 Runden überlebt.",
-    one: "Allein so lang wie möglich",
-    two: "Gegeneinander",
-    stick: "abbiegen",
+    text: t("Friss die Nummern von 1 bis 9 der Reihe nach. Jede macht dich um so viele Glieder länger, danach geht es schneller von vorn los. Beiß weder dich noch die Wand, auf Leicht ist der Rand offen. Zu zweit gewinnt, wer zuerst 5 Runden überlebt.", "Eat the numbers from 1 to 9 in order. Each one makes you that many segments longer, then it starts over, faster. Don't bite yourself or the wall; on Easy the edges are open. With two players, the first to survive 5 rounds wins."),
+    one: t("Allein so lang wie möglich", "Alone, as long as you can"),
+    two: t("Gegeneinander", "Against each other"),
+    stick: t("abbiegen", "turn"),
     fire: "",
     duel: false,
+    records: [1],
     create: (o) => new Nummernnatter(o),
   },
 ];

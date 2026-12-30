@@ -3,6 +3,7 @@ import "@fontsource-variable/familjen-grotesk/wght.css";
 import "./style.css";
 import { H, IDLE, W, type Game, type PlayerIndex, type Skill } from "./game";
 import { GAMES, type GameInfo } from "./games";
+import { english, t } from "./i18n";
 import { clearInput, listenKeys, listenPad, readInput } from "./input";
 import { playSound, setMuted, unlockSound } from "./sound";
 
@@ -40,7 +41,9 @@ const linked = GAMES.find((x) => x.id === location.pathname.split("/").at(-2));
 const root = new URL(linked ? "../" : "./", location.href);
 const gameUrl = (i: GameInfo) => new URL(`${i.id}/`, root).href;
 let info: GameInfo = linked ?? GAMES.find((x) => x.id === store.get("spiel")) ?? GAMES[0]!;
+/** Schlüssel im Speicher, unabhängig von der Sprache. */
 const SKILLS = ["leicht", "normal", "schwer"] as const;
+const SKILL_NAMES = [t("leicht", "easy"), "normal", t("schwer", "hard")] as const;
 let skill = Math.max(0, SKILLS.indexOf((store.get("stufe") ?? "normal") as (typeof SKILLS)[number])) as Skill;
 let game: Game;
 let previewOn = !calm.matches;
@@ -67,21 +70,38 @@ function choose(next: GameInfo): void {
   $("#text").textContent = info.text;
   $("#stick").textContent = info.stick;
   $("#fire").textContent = info.fire;
-  $("#skill-label").textContent = info.duel ? "Stärke des Computers" : "Schwierigkeit";
+  $("#skill-label").textContent = info.duel ? t("Stärke des Computers", "Computer strength") : t("Schwierigkeit", "Difficulty");
   for (const el of document.querySelectorAll<HTMLElement>("#fire, #fire-label, .fire")) el.hidden = !info.fire;
-  $("[data-players='1'] span").textContent = info.one;
-  $("[data-players='2'] span").textContent = info.two;
-  canvas.setAttribute("aria-label", `Spielbild von ${info.name}`);
+  $("[data-players='1'] small").textContent = info.one;
+  $("[data-players='2'] small").textContent = info.two;
+  canvas.setAttribute("aria-label", t(`Spielbild von ${info.name}`, `${info.name} game screen`));
   showRecords();
   startDemo();
 }
 
+const bestOf = (i: GameInfo, p: number) => Number(store.get(recordKey(i, p)) ?? 0);
+const digits = (n: number) => n.toLocaleString(document.documentElement.lang);
+
 function showRecords(): void {
-  const parts = ([1, 2] as const).flatMap((p) => {
-    const best = store.get(recordKey(info, p));
-    return best ? [`${best} Punkte ${p === 1 ? "allein" : "zu zweit"}`] : [];
-  });
-  $("#record").textContent = parts.length ? `Rekord (${SKILLS[skill]}): ${parts.join(", ")}` : "";
+  $("#record").hidden = info.records.length === 0;
+  $("#record-title").textContent = `${t("Rekord", "High score")} (${SKILL_NAMES[skill]})`;
+  $("#record-list").replaceChildren(
+    ...info.records.map((p) => {
+      const entry = document.createElement("p");
+      const value = document.createElement("b");
+      const best = bestOf(info, p);
+      value.textContent = best ? digits(best) : "–";
+      entry.append(value, p === 1 ? t("1 Person", "1 player") : t("2 Personen", "2 players"));
+      return entry;
+    }),
+  );
+  // Bester Wert der gewählten Stufe auch auf dem Spielmodul
+  for (const item of GAMES) {
+    const badge = $(`.cart.${item.id} .best`);
+    const best = Math.max(0, ...item.records.map((p) => bestOf(item, p)));
+    badge.hidden = best === 0;
+    badge.textContent = `★ ${digits(best)}`;
+  }
 }
 
 function play(count: 1 | 2): void {
@@ -113,7 +133,8 @@ function leave(): void {
   $(`[data-players='${players}']`).focus({ preventScroll: true });
 }
 
-function showOverlay(title: string, text: string, action: string): void {
+function showOverlay(title: string, text: string, action: string, record = false): void {
+  overlay.classList.toggle("new-record", record);
   clearInput();
   $("#overlay-title").textContent = title;
   $("#overlay-text").textContent = text;
@@ -125,10 +146,11 @@ function showOverlay(title: string, text: string, action: string): void {
 function pause(): void {
   if (mode !== "play" || game.result) return;
   mode = "paused";
-  showOverlay("Pause", info.name, "Weiterspielen");
+  showOverlay("Pause", info.name, t("Weiterspielen", "Resume"));
 }
 
 function resume(): void {
+  unlockSound(); // Handys halten den Ton an, wenn man die Seite verlässt
   mode = "play";
   overlay.hidden = true;
   ($("#again") as HTMLElement).blur();
@@ -138,15 +160,17 @@ function finish(): void {
   const result = game.result!;
   mode = "over";
   let text = result.text;
+  let isRecord = false;
   if (result.record !== null) {
     const key = recordKey(info, players);
-    const best = Number(store.get(key) ?? 0);
+    const best = bestOf(info, players);
     if (result.record > best) {
       store.set(key, String(result.record));
-      text += ". Neuer Rekord!";
-    } else text += `. Rekord: ${best}`;
+      isRecord = true;
+      text += t(". Neuer Rekord!", ". New high score!");
+    } else text += `. ${t("Rekord", "High score")}: ${digits(best)}`;
   }
-  showOverlay(result.title, text, "Noch mal");
+  showOverlay(result.title, text, t("Noch mal", "Play again"), isRecord);
 }
 
 function updateHud(): void {
@@ -158,7 +182,7 @@ function updateHud(): void {
     set($(`.score.${name} b`), String(scores[i as PlayerIndex] ?? ""));
     const el = $(`.score.${name} .lives`);
     set(el, lives ? "♥".repeat(Math.max(0, lives[i as PlayerIndex])) : "");
-    if (lives) el.setAttribute("aria-label", `${lives[i as PlayerIndex]} Leben`);
+    if (lives) el.setAttribute("aria-label", `${lives[i as PlayerIndex]} ${t("Leben", "lives")}`);
   }
   set($(".middle"), middle);
 }
@@ -228,7 +252,9 @@ for (const item of GAMES) {
   picture.setAttribute("aria-hidden", "true");
   const name = document.createElement("span");
   name.textContent = item.name;
-  label.append(input, picture, name);
+  const best = document.createElement("small");
+  best.className = "best";
+  label.append(input, picture, name, best);
   carts.append(label);
 }
 
@@ -280,16 +306,23 @@ for (const input of document.querySelectorAll<HTMLInputElement>("[name=stufe]"))
 // Beim Spielwechsel ändert sich die Adresse: relative Verweise vorher festschreiben.
 for (const el of document.querySelectorAll<HTMLAnchorElement | HTMLLinkElement>("a[href^='.'], link[rel='icon']")) el.href = el.href;
 
+let toastTimer = 0;
+function toast(text: string): void {
+  const el = $("#toast");
+  el.textContent = text;
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => el.classList.remove("show"), 2500);
+}
 $("#share").addEventListener("click", async () => {
   const url = gameUrl(info);
   try {
     if (navigator.share) return await navigator.share({ title: `${info.name} – Flimmerknuff`, url });
     await navigator.clipboard.writeText(url);
-    $("#share").textContent = "Link kopiert";
-    setTimeout(() => ($("#share").textContent = "Spiel teilen"), 2500);
+    toast(t("Link kopiert", "Link copied"));
   } catch (e) {
     // Abgebrochen ist in Ordnung; sonst den Link zum Kopieren anzeigen.
-    if ((e as Error).name !== "AbortError") prompt("Link zum Spiel", url);
+    if ((e as Error).name !== "AbortError") prompt(t("Link zum Spiel", "Link to the game"), url);
   }
 });
 
@@ -330,7 +363,8 @@ addEventListener("keydown", (e) => {
   if (mode === "demo") return;
   // Noch gedrückte Feuertaste soll im Ergebnisfenster nichts auslösen.
   if (e.repeat && !overlay.hidden) e.preventDefault();
-  if (e.code === "Escape" && !e.repeat) mode === "paused" ? resume() : pause();
+  const pauseKey = e.code === "Escape" || (e.code === "KeyP" && !e.ctrlKey && !e.metaKey && !e.altKey);
+  if (pauseKey && !e.repeat) mode === "paused" ? resume() : pause();
 });
 
 listenKeys(() => mode === "play");
@@ -339,6 +373,10 @@ const useTouch = (on: boolean) => document.body.classList.toggle("touch", on);
 useTouch(matchMedia("(pointer: coarse)").matches);
 addEventListener("pointerdown", (e) => e.pointerType === "touch" && useTouch(true), true);
 
+if (english) {
+  if (!linked) document.title = "Flimmerknuff: five retro video games for one or two players";
+  $(".hud .fullscreen").setAttribute("aria-label", "Fullscreen");
+}
 applySound();
 toggle($("#preview"), previewOn);
 drawLabels();

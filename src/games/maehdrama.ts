@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { type Game, type GameOptions, type GameResult, type Hud, type PlayerIndex, type PlayerInput } from "../game";
 import { mirror, Particles, rect, Sprite } from "../gfx";
 
@@ -102,7 +103,7 @@ export class Maehdrama implements Game {
   }
 
   get hud(): Hud {
-    return { scores: [this.score[0], this.o.players === 2 ? this.score[1] : null], lives: this.lives, middle: this.fright > 0 ? "Jetzt fangen!" : `Garten ${this.level}` };
+    return { scores: [this.score[0], this.o.players === 2 ? this.score[1] : null], lives: this.lives, middle: this.fright > 0 ? t("Jetzt fangen!", "Catch them!") : `${t("Garten", "Garden")} ${this.level}` };
   }
 
   private free(x: number, y: number): boolean {
@@ -280,8 +281,8 @@ export class Maehdrama implements Game {
   private end(): void {
     this.o.sound("lose");
     const [a, b] = this.score;
-    if (this.o.players === 1) this.result = { title: "Motorschaden!", text: `${a} Punkte bis Garten ${this.level}`, record: a };
-    else this.result = { title: a === b ? "Unentschieden!" : a > b ? "Rot mäht besser!" : "Blau mäht besser!", text: `Rot ${a}, Blau ${b}`, record: Math.max(a, b) };
+    if (this.o.players === 1) this.result = { title: t("Motorschaden!", "Engine failure!"), text: t(`${a} Punkte bis Garten ${this.level}`, `${a} points, reached garden ${this.level}`), record: a };
+    else this.result = { title: a === b ? t("Unentschieden!", "It's a draw!") : a > b ? t("Rot mäht besser!", "Red mows better!") : t("Blau mäht besser!", "Blue mows better!"), text: t(`Rot ${a}, Blau ${b}`, `Red ${a}, Blue ${b}`), record: Math.max(a, b) };
   }
 
   bot(player: PlayerIndex): PlayerInput {

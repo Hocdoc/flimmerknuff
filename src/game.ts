@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import type { SoundName } from "./sound";
 
 /** Logische Bildgröße aller Spiele. */
@@ -60,8 +61,8 @@ export function angleTo(a: number, b: number): number {
 }
 
 export function duelResult(score: readonly [number, number], players: 1 | 2): GameResult {
-  if (score[0] === score[1]) return { title: "Unentschieden!", text: `${score[0]} zu ${score[1]}`, record: null };
+  if (score[0] === score[1]) return { title: t("Unentschieden!", "It's a draw!"), text: t(`${score[0]} zu ${score[1]}`, `${score[0]} to ${score[1]}`), record: null };
   const redWins = score[0] > score[1];
-  const title = players === 1 ? (redWins ? "Gewonnen!" : "Der Computer gewinnt") : redWins ? "Rot gewinnt!" : "Blau gewinnt!";
-  return { title, text: `${score[0]} zu ${score[1]}`, record: null };
+  const title = players === 1 ? (redWins ? t("Gewonnen!", "You win!") : t("Der Computer gewinnt", "The computer wins")) : redWins ? t("Rot gewinnt!", "Red wins!") : t("Blau gewinnt!", "Blue wins!");
+  return { title, text: t(`${score[0]} zu ${score[1]}`, `${score[0]} to ${score[1]}`), record: null };
 }

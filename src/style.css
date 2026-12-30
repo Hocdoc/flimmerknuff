@@ -16,7 +16,9 @@
 *::after {
   box-sizing: border-box;
 }
-[hidden] {
+[hidden],
+html[lang="de"] [lang="en"],
+html[lang="en"] [lang="de"] {
   display: none !important;
 }
 
@@ -170,7 +172,7 @@ legend {
   border-radius: 0.5rem 0.5rem 0.2rem 0.2rem;
   font: 400 clamp(0.98rem, 4.2vw, 1.3rem)/1.1 var(--dick);
   cursor: pointer;
-  transition: translate 0.15s;
+  transition: translate 0.15s, rotate 0.15s, background-color 0.15s, box-shadow 0.15s;
 }
 .cart input {
   position: absolute;
@@ -194,6 +196,29 @@ legend {
 .cart:has(:checked) {
   background-color: var(--rot);
   translate: 0 -0.3rem;
+}
+/* Unter der Maus hebt sich das Modul aus dem Regal. */
+@media (hover: hover) {
+  .cart canvas {
+    transition: filter 0.15s;
+  }
+  .cart:hover {
+    translate: 0 -0.45rem;
+    rotate: -1.2deg;
+    box-shadow: 0 0.6rem 0.9rem rgb(56 21 44 / 0.45);
+  }
+  .cart:nth-child(even):hover {
+    rotate: 1.2deg;
+  }
+  .cart:last-child:nth-child(odd):hover {
+    rotate: -0.5deg;
+  }
+  .cart:not(:has(:checked)):hover {
+    background-color: #7b3355;
+  }
+  .cart:hover canvas {
+    filter: brightness(1.12);
+  }
 }
 .cart:has(:focus-visible) {
   outline: 4px solid var(--petrol);
@@ -220,11 +245,72 @@ legend {
   margin-top: 0.5rem;
   text-wrap: pretty;
 }
-#record:empty {
-  display: none;
-}
+/* Rekordtafel */
 #record {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 0.2rem 0.7rem;
+  margin-top: 0.9rem;
+  padding: 0.7rem 1rem 0.8rem;
+  color: var(--creme);
+  background: var(--pflaume);
+  border-radius: 0.5rem;
+}
+#record svg {
+  color: var(--senf-hell);
+}
+#record-title {
+  font: 400 1.2rem/1.1 var(--dick);
+}
+#record-list {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 2rem;
+}
+#record-list b {
+  display: block;
+  color: var(--senf-hell);
+  font: 400 2.1rem/1.1 var(--dick);
+  font-variant-numeric: tabular-nums;
+}
+.best {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.35rem;
+  padding: 0.2rem 0.5rem;
+  color: var(--pflaume);
+  background: var(--senf-hell);
+  border-radius: 0.3rem;
+  font: 700 0.9rem/1.2 var(--satz);
+  pointer-events: none;
+}
+.new-record #overlay-text {
+  color: var(--senf-hell);
+  font: 400 clamp(1.1rem, 4.5cqw, 1.9rem)/1.2 var(--dick);
+}
+
+#toast {
+  position: fixed;
+  z-index: 2;
+  inset: auto auto max(1.5rem, env(safe-area-inset-bottom)) 50%;
+  translate: -50% 1rem;
+  padding: 0.7rem 1.3rem;
+  color: var(--creme);
+  background: var(--pflaume);
+  border-radius: 0.5rem;
+  box-shadow: 0 0.4rem 1rem rgb(56 21 44 / 0.4);
   font-weight: 700;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.2s, translate 0.2s, visibility 0.2s;
+}
+#toast.show {
+  translate: -50% 0;
+  opacity: 1;
+  visibility: visible;
 }
 .row {
   display: flex;
@@ -232,6 +318,9 @@ legend {
   gap: 0.75rem;
 }
 #share {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
   margin-top: 1rem;
   padding: 0.4rem 1.1rem;
   color: var(--petrol);
@@ -306,7 +395,7 @@ legend {
   box-shadow: 0 0.1rem 0 #063a42;
 }
 .info .main {
-  flex: 1 1 8rem;
+  flex: 1 1 9.5rem;
   display: grid;
   text-align: left;
   line-height: 1.25;
@@ -314,7 +403,8 @@ legend {
 .info .main b {
   font: 400 1.35rem/1.2 var(--dick);
 }
-.info .main span {
+.info .main small {
+  font-size: inherit;
   font-weight: 500;
 }
 dl {
@@ -543,7 +633,7 @@ footer details p {
   aspect-ratio: 1;
   border-radius: 50%;
 }
-.fire span {
+.fire b {
   display: grid;
   place-items: center;
   width: 6.2rem;
@@ -554,14 +644,14 @@ footer details p {
   box-shadow: 0 0.4rem 0 var(--pflaume);
   pointer-events: none;
 }
-.fire.down span {
+.fire.down b {
   translate: 0 0.3rem;
   box-shadow: 0 0.1rem 0 var(--pflaume);
 }
-.red :is(.ball, .fire span) {
+.red :is(.ball, .fire b) {
   background: var(--rot);
 }
-.blue :is(.ball, .fire span) {
+.blue :is(.ball, .fire b) {
   background: var(--blau);
 }
 
@@ -590,7 +680,7 @@ footer details p {
     grid-area: zwei;
     flex-direction: row-reverse;
   }
-  .blue .fire span {
+  .blue .fire b {
     rotate: 180deg;
     box-shadow: 0 -0.4rem 0 var(--pflaume);
   }

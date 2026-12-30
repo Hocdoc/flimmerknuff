@@ -1,7 +1,10 @@
 /** Alle Geräusche entstehen im Browser, es gibt keine Audiodateien. */
-export type SoundName = "shoot" | "bounce" | "hit" | "boom" | "tick" | "mow" | "pick" | "water" | "win" | "lose";
+export type SoundName = "shoot" | "bounce" | "hit" | "boom" | "tick" | "mow" | "pick" | "water" | "turn" | "win" | "lose";
 
 let audio: AudioContext | null = null;
+let output: AudioNode | null = null;
+/** Gesamtlautstärke; der Kompressor dahinter verhindert Übersteuern, wenn viel zugleich klingt. */
+const VOLUME = 3;
 let noiseBuffer: AudioBuffer | null = null;
 let muted = false;
 
@@ -11,12 +14,18 @@ export function setMuted(value: boolean): void {
 
 /** Nur aus einer Nutzeraktion aufrufen, sonst bleibt der Browser stumm. */
 export function unlockSound(): void {
-  audio ??= new AudioContext();
+  if (!audio) {
+    audio = new AudioContext();
+    const gain = audio.createGain();
+    gain.gain.value = VOLUME;
+    gain.connect(audio.createDynamicsCompressor()).connect(audio.destination);
+    output = gain;
+  }
   if (audio.state !== "running") void audio.resume();
 }
 
 function tone(type: OscillatorType, from: number, to: number, seconds: number, volume: number, delay = 0): void {
-  if (!audio) return;
+  if (!audio || !output) return;
   const t = audio.currentTime + delay;
   const osc = audio.createOscillator();
   const gain = audio.createGain();
@@ -25,13 +34,13 @@ function tone(type: OscillatorType, from: number, to: number, seconds: number, v
   osc.frequency.exponentialRampToValueAtTime(to, t + seconds);
   gain.gain.setValueAtTime(volume, t);
   gain.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
-  osc.connect(gain).connect(audio.destination);
+  osc.connect(gain).connect(output);
   osc.start(t);
   osc.stop(t + seconds);
 }
 
 function noise(cutoff: number, seconds: number, volume: number): void {
-  if (!audio) return;
+  if (!audio || !output) return;
   if (!noiseBuffer) {
     noiseBuffer = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
     const data = noiseBuffer.getChannelData(0);
@@ -47,7 +56,7 @@ function noise(cutoff: number, seconds: number, volume: number): void {
   filter.frequency.exponentialRampToValueAtTime(80, t + seconds);
   gain.gain.setValueAtTime(volume, t);
   gain.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
-  src.connect(filter).connect(gain).connect(audio.destination);
+  src.connect(filter).connect(gain).connect(output);
   src.start(t);
   src.stop(t + seconds);
 }
@@ -63,6 +72,7 @@ const SOUNDS: Record<SoundName, () => void> = {
     tone("square", 520, 520, 0.07, 0.05);
     tone("square", 780, 780, 0.1, 0.05, 0.07);
   },
+  turn: () => tone("square", 330, 300, 0.035, 0.03),
   water: () => noise(5000, 0.25, 0.12),
   win: () => [523, 659, 784, 1047].forEach((f, i) => tone("square", f, f, 0.14, 0.05, i * 0.11)),
   lose: () => [392, 330, 262, 196].forEach((f, i) => tone("triangle", f, f, 0.2, 0.14, i * 0.15)),

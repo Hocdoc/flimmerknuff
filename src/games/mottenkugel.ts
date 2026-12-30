@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { clamp, H, W, type Game, type GameOptions, type GameResult, type Hud, type PlayerIndex, type PlayerInput } from "../game";
 import { mirror, Particles, rect, Sprite } from "../gfx";
 
@@ -71,7 +72,7 @@ export class Mottenkugel implements Game {
   }
 
   get hud(): Hud {
-    return { scores: [this.score[0], this.o.players === 2 ? this.score[1] : null], lives: this.lives, middle: `Schwarm ${this.level}` };
+    return { scores: [this.score[0], this.o.players === 2 ? this.score[1] : null], lives: this.lives, middle: `${t("Schwarm", "Swarm")} ${this.level}` };
   }
 
   private startLevel(): void {
@@ -177,7 +178,7 @@ export class Mottenkugel implements Game {
     if (this.swarm.drop) m.y += DROP;
     m.flap = 1 - m.flap;
     if (m.y > PULLI_Y - 6) for (let dx = -6; dx <= 6; dx += 3) this.bite(m.x + dx, m.y + 4, 3);
-    if (m.y + 5 >= LOSE_Y) return this.end("Die Motten sind da!");
+    if (m.y + 5 >= LOSE_Y) return this.end(t("Die Motten sind da!", "The moths got through!"));
     this.swarm.next++;
     if (this.dust.length < LEVELS[this.o.skill].dust + Math.floor(this.level / 4) && this.o.random() < LEVELS[this.o.skill].rate + this.level * 0.004) {
       const from = this.moths[Math.floor(this.o.random() * this.moths.length)]!;
@@ -207,7 +208,7 @@ export class Mottenkugel implements Game {
       this.o.sound("boom");
       return false;
     });
-    if (this.lives[0] + this.lives[1] <= 0) this.end("Eingestaubt!");
+    if (this.lives[0] + this.lives[1] <= 0) this.end(t("Eingestaubt!", "Dusted!"));
   }
 
   private updateLamp(): void {
@@ -224,7 +225,7 @@ export class Mottenkugel implements Game {
   private end(title: string): void {
     const total = this.score[0] + this.score[1];
     this.o.sound("lose");
-    const text = this.o.players === 2 ? `Rot ${this.score[0]}, Blau ${this.score[1]}: zusammen ${total} Punkte` : `${total} Punkte in Schwarm ${this.level}`;
+    const text = this.o.players === 2 ? t(`Rot ${this.score[0]}, Blau ${this.score[1]}: zusammen ${total} Punkte`, `Red ${this.score[0]}, Blue ${this.score[1]}: ${total} points together`) : t(`${total} Punkte in Schwarm ${this.level}`, `${total} points in swarm ${this.level}`);
     this.result = { title, text, record: total };
   }
 

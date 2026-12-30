@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { angleTo, clamp, duelResult, H, W, type Game, type GameOptions, type GameResult, type Hud, type PlayerIndex, type PlayerInput } from "../game";
 import { drawShot, Particles, rect, Sprite, TEAM } from "../gfx";
 
@@ -17,9 +18,9 @@ const WINKEL = ["################", "#....#.........#", "#....#....##...#", "#..
 /** Untere Hälfte = obere um 180 Grad gedreht, damit beide Seiten gleich gute Karten haben. */
 const turn = (top: string[]) => [...top, ...[...top].reverse().map((r) => [...r].reverse().join(""))];
 export const MAPS = [
-  { name: "Hof", rows: turn(HOF) },
-  { name: "Gassen", rows: turn(GASSEN) },
-  { name: "Winkel", rows: turn(WINKEL) },
+  { name: t("Hof", "Yard"), rows: turn(HOF) },
+  { name: t("Gassen", "Alleys"), rows: turn(GASSEN) },
+  { name: t("Winkel", "Corners"), rows: turn(WINKEL) },
 ];
 
 const TANK_ROWS = [

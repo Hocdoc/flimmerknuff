@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { duelResult, H, W, type Game, type GameOptions, type GameResult, type Hud, type PlayerIndex, type PlayerInput } from "../game";
 import { Particles, rect, TEAM } from "../gfx";
 
@@ -47,7 +48,7 @@ export class Nummernnatter implements Game {
 
   get hud(): Hud {
     const two = this.o.players === 2;
-    return { scores: [this.score[0], two ? this.score[1] : null], lives: null, middle: two ? `Nummer ${this.number}, bis ${GOAL}` : `Nummer ${this.number}` };
+    return { scores: [this.score[0], two ? this.score[1] : null], lives: null, middle: `${t("Nummer", "Number")} ${this.number}${two ? `, ${t("bis", "to")} ${GOAL}` : ""}` };
   }
 
   private startRound(): void {
@@ -96,6 +97,7 @@ export class Nummernnatter implements Game {
     if (!across || s.turns.length >= 2) return;
     if (input.analog && (last[0] ? Math.abs(input.x) > Math.abs(input.y) : Math.abs(input.y) > Math.abs(input.x))) return;
     s.turns.push(last[0] ? [0, across] : [across, 0]);
+    this.o.sound("turn");
   }
 
   private move(): void {
@@ -140,11 +142,11 @@ export class Nummernnatter implements Game {
     for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (!this.taken({ x, y })) free.push({ x, y });
     const next = free[Math.floor(this.o.random() * free.length)];
     if (next) this.target = next;
-    else this.end("Alles voll!");
+    else this.end(t("Alles voll!", "Board full!"), "win");
   }
 
   private afterCrash(): void {
-    if (this.o.players === 1) return this.end("Verknotet!");
+    if (this.o.players === 1) return this.end(t("Verknotet!", "Tangled up!"), "lose");
     // Stoßen beide zugleich an, zählt die Runde für niemanden.
     const [a, b] = this.snakes;
     if (a!.dead !== b!.dead) this.score[a!.dead ? 1 : 0]++;
@@ -154,10 +156,10 @@ export class Nummernnatter implements Game {
     } else this.startRound();
   }
 
-  private end(title: string): void {
-    this.o.sound(title === "Verknotet!" ? "lose" : "win");
+  private end(title: string, sound: "win" | "lose"): void {
+    this.o.sound(sound);
     if (this.o.players === 2) this.result = duelResult(this.score, 2);
-    else this.result = { title, text: `${this.score[0]} Punkte`, record: this.score[0] };
+    else this.result = { title, text: `${this.score[0]} ${this.score[0] === 1 ? t("Punkt", "point") : t("Punkte", "points")}`, record: this.score[0] };
   }
 
   bot(player: PlayerIndex): PlayerInput {

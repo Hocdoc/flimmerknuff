@@ -3,6 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <script>
+      // Vor dem ersten Bild, damit kein deutscher Text aufblitzt
+      if (/^en\b/i.test(navigator.language)) document.documentElement.lang = "en";
+    </script>
     <!-- Kopfdaten -->
     <meta name="theme-color" content="#eaa51f" />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
@@ -12,14 +16,14 @@
     <main id="app">
       <header class="home">
         <h1>Flimmerknuff</h1>
-        <p>Fünf Telespiele wie früher, allein oder zu zweit</p>
+        <p><span lang="de">Fünf Telespiele wie früher, allein oder zu zweit</span><span lang="en">Five old-school video games, alone or for two</span></p>
       </header>
 
       <div class="tv">
         <div class="hud" hidden>
-          <p class="score red"><span class="who">Rot</span> <b></b> <span class="lives"></span></p>
+          <p class="score red"><span class="who"><span lang="de">Rot</span><span lang="en">Red</span></span> <b></b> <span class="lives"></span></p>
           <p class="middle"></p>
-          <p class="score blue"><span class="lives"></span> <b></b> <span class="who">Blau</span></p>
+          <p class="score blue"><span class="lives"></span> <b></b> <span class="who"><span lang="de">Blau</span><span lang="en">Blue</span></span></p>
           <button type="button" class="fullscreen" aria-label="Vollbild" aria-pressed="false">
             <svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" fill="none" stroke="currentColor" stroke-width="2" /></svg>
           </button>
@@ -33,21 +37,21 @@
               <p id="overlay-text"></p>
               <div class="row">
                 <button type="button" class="main" id="again"></button>
-                <button type="button" id="leave">Zur Auswahl</button>
+                <button type="button" id="leave"><span lang="de">Zur Auswahl</span><span lang="en">All games</span></button>
               </div>
             </div>
           </div>
         </div>
         <div class="knobs home">
-          <button type="button" class="knob" id="sound" aria-pressed="true">Ton</button>
-          <button type="button" class="knob" id="preview" aria-pressed="true">Vorschau</button>
-          <button type="button" class="knob fullscreen" aria-pressed="false">Vollbild</button>
+          <button type="button" class="knob" id="sound" aria-pressed="true"><span lang="de">Ton</span><span lang="en">Sound</span></button>
+          <button type="button" class="knob" id="preview" aria-pressed="true"><span lang="de">Vorschau</span><span lang="en">Preview</span></button>
+          <button type="button" class="knob fullscreen" aria-pressed="false"><span lang="de">Vollbild</span><span lang="en">Fullscreen</span></button>
         </div>
       </div>
 
       <form class="shelf home">
         <fieldset>
-          <legend>Spiel wählen</legend>
+          <legend><span lang="de">Spiel wählen</span><span lang="en">Choose a game</span></legend>
           <div id="carts"></div>
         </fieldset>
       </form>
@@ -56,54 +60,67 @@
         <h2 id="name"></h2>
         <fieldset class="skill">
           <legend id="skill-label"></legend>
-          <label><input type="radio" name="stufe" value="0" />Leicht</label>
+          <label><input type="radio" name="stufe" value="0" /><span lang="de">Leicht</span><span lang="en">Easy</span></label>
           <label><input type="radio" name="stufe" value="1" />Normal</label>
-          <label><input type="radio" name="stufe" value="2" />Schwer</label>
+          <label><input type="radio" name="stufe" value="2" /><span lang="de">Schwer</span><span lang="en">Hard</span></label>
         </fieldset>
+        <div id="record">
+          <svg viewBox="0 0 16 16" width="30" height="30" aria-hidden="true"><path d="M4 1h8v2h3v3a3 3 0 0 1-3 3 4 4 0 0 1-3 2v2h3v2H4v-2h3v-2a4 4 0 0 1-3-2 3 3 0 0 1-3-3V3h3zm0 4H3v1a1 1 0 0 0 1 1zm8 0v2a1 1 0 0 0 1-1V5z" fill="currentColor" fill-rule="evenodd" /></svg>
+          <span id="record-title"></span>
+          <div id="record-list"></div>
+        </div>
         <div class="row">
-          <button type="button" class="main" data-players="1"><b>1 Person</b><span></span></button>
-          <button type="button" class="main" data-players="2"><b>2 Personen</b><span></span></button>
+          <button type="button" class="main" data-players="1"><b><span lang="de">1 Person</span><span lang="en">1 player</span></b><small></small></button>
+          <button type="button" class="main" data-players="2"><b><span lang="de">2 Personen</span><span lang="en">2 players</span></b><small></small></button>
         </div>
         <p id="text"></p>
-        <p id="record"></p>
-        <button type="button" id="share">Spiel teilen</button>
+        <button type="button" id="share">
+          <svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><path d="M5 8l6-4M5 8l6 4" stroke="currentColor" stroke-width="1.6" /><g fill="currentColor"><circle cx="4" cy="8" r="2.6" /><circle cx="12" cy="3.4" r="2.6" /><circle cx="12" cy="12.6" r="2.6" /></g></svg>
+          <span lang="de">Spiel teilen</span><span lang="en">Share game</span>
+        </button>
       </section>
 
       <section class="help home">
-        <h2>Steuerung</h2>
+        <h2><span lang="de">Steuerung</span><span lang="en">Controls</span></h2>
         <dl>
-          <dt>Richtung</dt>
+          <dt><span lang="de">Richtung</span><span lang="en">Direction</span></dt>
           <dd id="stick"></dd>
-          <dt id="fire-label">Feuer</dt>
+          <dt id="fire-label"><span lang="de">Feuer</span><span lang="en">Fire</span></dt>
           <dd id="fire"></dd>
-          <dt class="keys">Tasten für Rot</dt>
-          <dd class="keys"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> und <kbd>Leertaste</kbd></dd>
-          <dt class="keys">Tasten für Blau</dt>
-          <dd class="keys"><kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd> und <kbd>Enter</kbd></dd>
+          <dt class="keys"><span lang="de">Tasten für Rot</span><span lang="en">Keys for Red</span></dt>
+          <dd class="keys"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <span lang="de">und</span><span lang="en">and</span> <kbd><span lang="de">Leertaste</span><span lang="en">Space</span></kbd></dd>
+          <dt class="keys"><span lang="de">Tasten für Blau</span><span lang="en">Keys for Blue</span></dt>
+          <dd class="keys"><kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd> <span lang="de">und</span><span lang="en">and</span> <kbd>Enter</kbd></dd>
         </dl>
-        <p class="keys">Allein gelten beide Tastensätze. Gamepads funktionieren auch, <kbd>Esc</kbd> macht Pause<span class="fullscreen">, <kbd>F</kbd> schaltet Vollbild um</span>.</p>
-        <p>Am Handy erscheint die Steuerung auf dem Bildschirm. Zu zweit legt ihr es zwischen euch auf den Tisch.</p>
+        <p lang="de" class="keys">Allein gelten beide Tastensätze. Gamepads funktionieren auch, <kbd>P</kbd> oder <kbd>Esc</kbd> macht Pause<span class="fullscreen">, <kbd>F</kbd> schaltet Vollbild um</span>.</p>
+        <p lang="en" class="keys">Alone, both sets of keys work. Gamepads work too, <kbd>P</kbd> or <kbd>Esc</kbd> pauses<span class="fullscreen">, <kbd>F</kbd> toggles fullscreen</span>.</p>
+        <p lang="de">Am Handy erscheint die Steuerung auf dem Bildschirm. Zu zweit legt ihr es zwischen euch auf den Tisch.</p>
+        <p lang="en">On phones, the controls appear on the screen. With two players, put the phone on the table between you.</p>
       </section>
 
       <footer class="home">
-        <p><b>Impressum:</b> Bernhard Berger, 6176 Völs, <a href="mailto:bernhardberger3456@gmail.com">bernhardberger3456@gmail.com</a></p>
+        <p><b><span lang="de">Impressum</span><span lang="en">Legal notice</span>:</b> Bernhard Berger, 6176 Völs<span lang="en">, Austria</span>, <a href="mailto:bernhardberger3456@gmail.com">bernhardberger3456@gmail.com</a></p>
         <details>
-          <summary>Datenschutz</summary>
-          <p>Kein Tracking, keine Werbung, keine Cookies. Spielauswahl, Toneinstellung und Rekorde speichert dein Browser nur auf deinem Gerät. Du kannst sie dort jederzeit löschen.</p>
-          <p>Die Seite liegt bei GitHub Pages (GitHub, USA). GitHub speichert beim Aufruf deine IP-Adresse, um den Dienst sicher zu betreiben. Rechtsgrundlage ist das berechtigte Interesse an einer sicheren Website (Art. 6 Abs. 1 lit. f DSGVO). Mehr dazu in der <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">Datenschutzerklärung von GitHub</a>.</p>
-          <p>Verantwortlich ist die im Impressum genannte Person. Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung und Widerspruch und kannst dich bei der <a href="https://dsb.gv.at">österreichischen Datenschutzbehörde</a> beschweren.</p>
+          <summary><span lang="de">Datenschutz</span><span lang="en">Privacy</span></summary>
+          <p lang="de">Kein Tracking, keine Werbung, keine Cookies. Spielauswahl, Einstellungen und Rekorde speichert dein Browser nur auf deinem Gerät. Du kannst sie dort jederzeit löschen.</p>
+          <p lang="en">No tracking, no ads, no cookies. Your browser stores the chosen game, settings and records only on your device. You can delete them there at any time.</p>
+          <p lang="de">Die Seite liegt bei GitHub Pages (GitHub, USA). GitHub speichert beim Aufruf deine IP-Adresse, um den Dienst sicher zu betreiben. Rechtsgrundlage ist das berechtigte Interesse an einer sicheren Website (Art. 6 Abs. 1 lit. f DSGVO). Mehr dazu in der <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">Datenschutzerklärung von GitHub</a>.</p>
+          <p lang="en">This site is hosted on GitHub Pages (GitHub, USA). When you visit, GitHub stores your IP address to run the service securely. The legal basis is the legitimate interest in a secure website (Art. 6(1)(f) GDPR). More in <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub's privacy statement</a>.</p>
+          <p lang="de">Verantwortlich ist die im Impressum genannte Person. Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung und Widerspruch und kannst dich bei der <a href="https://dsb.gv.at">österreichischen Datenschutzbehörde</a> beschweren.</p>
+          <p lang="en">The person named in the legal notice is the controller. You have the right to access, rectification, erasure, restriction and objection, and you can lodge a complaint with the <a href="https://dsb.gv.at">Austrian data protection authority</a>.</p>
         </details>
-        <p><a href="./schriften-lizenzen.txt">Lizenzen der Schriften</a></p>
+        <p><a href="./schriften-lizenzen.txt"><span lang="de">Lizenzen der Schriften</span><span lang="en">Font licenses</span></a></p>
       </footer>
 
       <div class="pad red" data-player="0" hidden>
         <div class="stick" aria-hidden="true"><div class="base"><div class="ball"></div></div></div>
-        <div class="fire" aria-hidden="true"><span>Feuer</span></div>
+        <div class="fire" aria-hidden="true"><b><span lang="de">Feuer</span><span lang="en">Fire</span></b></div>
       </div>
       <div class="pad blue" data-player="1" hidden>
         <div class="stick" aria-hidden="true"><div class="base"><div class="ball"></div></div></div>
-        <div class="fire" aria-hidden="true"><span>Feuer</span></div>
+        <div class="fire" aria-hidden="true"><b><span lang="de">Feuer</span><span lang="en">Fire</span></b></div>
       </div>
     </main>
+    <div id="toast" role="status"></div>
   </body>
 </html>

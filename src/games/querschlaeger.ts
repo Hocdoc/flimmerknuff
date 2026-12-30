@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { clamp, duelResult, H, W, type Game, type GameOptions, type GameResult, type Hud, type PlayerIndex, type PlayerInput } from "../game";
 import { drawShot, mirror, Particles, rect, Sprite, TEAM } from "../gfx";
 
@@ -27,10 +28,10 @@ interface Cowboy { x: number; y: number; aiming: boolean; aim: number; held: num
 
 const box = (kind: Kind, x: number, y: number, w: number, h: number, vy = 0): Obstacle => ({ kind, x, y, w, h, vy });
 const SCENES: { name: string; build: () => Obstacle[] }[] = [
-  { name: "Kakteental", build: () => [box("kaktus", 132, 34, 14, 30), box("kaktus", 174, 80, 14, 30), box("kaktus", 132, 130, 14, 30), box("kaktus", 174, 178, 14, 30)] },
-  { name: "Fasslager", build: () => [0, 1, 2, 3, 4, 5, 6, 7].map((i) => box("fass", i % 2 ? 164 : 142, 22 + i * 26, 14, 17)) },
-  { name: "Güterzug", build: () => [0, 1, 2].map((i) => box("waggon", 146, i * 90, 28, 44, 0.7)) },
-  { name: "Buschwind", build: () => [box("busch", 126, 40, 16, 16, 1.1), box("fels", 148, 104, 24, 32), box("busch", 178, 180, 16, 16, -1.1)] },
+  { name: t("Kakteental", "Cactus Valley"), build: () => [box("kaktus", 132, 34, 14, 30), box("kaktus", 174, 80, 14, 30), box("kaktus", 132, 130, 14, 30), box("kaktus", 174, 178, 14, 30)] },
+  { name: t("Fasslager", "Barrel Yard"), build: () => [0, 1, 2, 3, 4, 5, 6, 7].map((i) => box("fass", i % 2 ? 164 : 142, 22 + i * 26, 14, 17)) },
+  { name: t("Güterzug", "Freight Train"), build: () => [0, 1, 2].map((i) => box("waggon", 146, i * 90, 28, 44, 0.7)) },
+  { name: t("Buschwind", "Tumbleweed"), build: () => [box("busch", 126, 40, 16, 16, 1.1), box("fels", 148, 104, 24, 32), box("busch", 178, 180, 16, 16, -1.1)] },
 ];
 
 const HAT = [".....hhhhh....", ".....hhhhh....", "...hhhhhhhhh..", ".....ffffe....", ".....fffff....", ".....sssff...."];
@@ -69,7 +70,7 @@ export class Querschlaeger implements Game {
   }
 
   get hud(): Hud {
-    return { scores: [this.score[0], this.score[1]], lives: null, middle: `${SCENES[this.scene]!.name}, bis ${GOAL}` };
+    return { scores: [this.score[0], this.score[1]], lives: null, middle: `${SCENES[this.scene]!.name}, ${t("bis", "to")} ${GOAL}` };
   }
 
   private nextScene(): void {
@@ -251,7 +252,7 @@ export class Querschlaeger implements Game {
     rect(g, "#a8602a", 0, 0, W, 6);
     rect(g, "#7a4219", 0, 6, W, 2);
     for (let x = 6; x < W; x += 28) rect(g, "#7a4219", x, 0, 4, 8);
-    if (SCENES[this.scene]!.name === "Güterzug") {
+    if (this.obstacles.some((o) => o.kind === "waggon")) {
       for (let y = 0; y < H; y += 10) rect(g, "#a8763a", 142, y, 36, 4);
       rect(g, "#6b6474", 148, 0, 2, H);
       rect(g, "#6b6474", 170, 0, 2, H);
