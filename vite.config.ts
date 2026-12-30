@@ -7,10 +7,10 @@ const MARK = "<!-- Kopfdaten -->";
 
 /** Titel, Beschreibung und Vorschau für WhatsApp und Co.; ohne Spiel für die Startseite. */
 function head(game?: GameInfo): string {
-  const title = game ? `${game.name} – Flimmerknuff` : "Flimmerknuff: sieben Telespiele für eine oder zwei Personen";
+  const title = game ? `${game.name} – Flimmerknuff` : "Flimmerknuff: neun Telespiele für eine oder zwei Personen";
   const text = game
     ? `${game.text.split(". ")[0]!.replace(/\.$/, "")}. Allein oder zu zweit, gleich im Browser spielen.`
-    : "Sieben kleine Telespiele wie früher vor der Flimmerkiste: Motten abwehren, Cowboy-Duell, Panzerduell, Rasenmähen, Nummern fressen, Pinguine schubsen und Möbel auf dem Mond landen. Allein oder zu zweit, am Computer und am Handy.";
+    : "Neun kleine Telespiele wie früher vor der Flimmerkiste: Motten abwehren, Cowboy-Duell, Panzerduell, Rasenmähen, Nummern fressen, Pinguine schubsen, Möbel auf dem Mond landen, Krapfen platzen lassen und Porzellan zerdeppern. Allein oder zu zweit, am Computer und am Handy.";
   const url = game ? `${SITE}${game.id}/` : SITE;
   const image = `${SITE}teilen/${game?.id ?? "start"}.jpg`;
   const og = { type: "website", site_name: "Flimmerknuff", locale: "de_AT", title, description: text, url, image, "image:type": "image/jpeg", "image:width": "1200", "image:height": "630", "image:alt": `Spielbild von ${game?.name ?? "Flimmerknuff"}` };

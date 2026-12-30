@@ -1,6 +1,6 @@
 # Flimmerknuff
 
-Sieben Telespiele im Stil der ersten Spielkonsolen, für eine oder zwei Personen, am Computer und am Handy.
+Neun Telespiele im Stil der ersten Spielkonsolen, für eine oder zwei Personen, am Computer und am Handy.
 
 | Spiel | Worum es geht | Zu zweit |
 | --- | --- | --- |
@@ -11,6 +11,8 @@ Sieben Telespiele im Stil der ersten Spielkonsolen, für eine oder zwei Personen
 | Nummernnatter | Schlange frisst Nummern und wird länger | gegeneinander |
 | Rutschrüpel | Pinguine rempeln sich von der schmelzenden Eisscholle | gegeneinander |
 | Mondmöbel | Möbel mit wenig Sprit sanft auf dem Mond absetzen | um die Wette |
+| Krapfenkrach | Bäcker legen Krapfen, die Marmelade in Kreuzform verspritzen | gegeneinander |
+| Porzellanpanik | Mit Tablett und Flummi den Geschirrschrank abräumen | zusammen |
 
 Spielen: <https://hocdoc.github.io/flimmerknuff/>
 

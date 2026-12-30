@@ -1,5 +1,5 @@
 /** Alle Geräusche entstehen im Browser, es gibt keine Audiodateien. */
-export type SoundName = "shoot" | "bounce" | "hit" | "boom" | "tick" | "mow" | "pick" | "water" | "turn" | "slide" | "splash" | "burn" | "whistle" | "moo" | "firework" | "triumph" | "defeat" | "win" | "lose" | MothSound;
+export type SoundName = "shoot" | "bounce" | "hit" | "boom" | "tick" | "mow" | "pick" | "water" | "turn" | "slide" | "splash" | "burn" | "whistle" | "moo" | "firework" | "plop" | "splat" | "clink" | "shatter" | "triumph" | "defeat" | "win" | "lose" | MothSound;
 /** Klänge von Mottenkugel. */
 type MothSound = "throw" | "moth" | "wool" | "puff" | "lamp" | "dusted" | "life" | "march1" | "march2" | "march3" | "march4";
 
@@ -99,6 +99,26 @@ const SOUNDS: Record<SoundName, () => void> = {
       for (const f of [466, 587, 698]) tone("triangle", f, f * 0.97, length, 0.036, delay);
       filteredNoise("bandpass", 2400, 1800, length, 0.03, delay);
     }
+  },
+  plop: () => {
+    tone("sine", 210, 420, 0.07, 0.16);
+    tone("sine", 420, 150, 0.09, 0.1, 0.07);
+  },
+  splat: () => {
+    const v = vary(0.12);
+    filteredNoise("lowpass", 1500 * v, 140, 0.32, 0.26);
+    tone("sine", 190 * v, 45, 0.26, 0.24);
+    for (let i = 0; i < 3; i++) filteredNoise("bandpass", 900 * v, 400, 0.05, 0.1, 0.12 + i * 0.07);
+  },
+  // Porzellan: helle, leicht schiefe Obertöne
+  clink: () => {
+    const v = vary(0.1);
+    for (const [f, vol] of [[1900, 0.05], [2950, 0.035], [4700, 0.02]] as const) tone("sine", f * v, f * v * 0.99, 0.16, vol);
+  },
+  shatter: () => {
+    const v = vary(0.15);
+    filteredNoise("highpass", 3200, 6000, 0.12, 0.09);
+    for (let i = 0; i < 4; i++) tone("sine", (2100 + i * 640) * v, (2000 + i * 560) * v, 0.1, 0.035, i * 0.025);
   },
   firework: () => {
     const v = vary(0.15);

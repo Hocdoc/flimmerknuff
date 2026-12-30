@@ -1,14 +1,16 @@
 import { t } from "../i18n";
 import type { Game, GameOptions } from "../game";
 import { Kettenknall } from "./kettenknall";
+import { Krapfenkrach } from "./krapfenkrach";
 import { Maehdrama } from "./maehdrama";
 import { Mondmoebel } from "./mondmoebel";
 import { Mottenkugel } from "./mottenkugel";
 import { Nummernnatter } from "./nummernnatter";
+import { Porzellanpanik } from "./porzellanpanik";
 import { Querschlaeger } from "./querschlaeger";
 import { Rutschruepel } from "./rutschruepel";
 
-export type GameId = "mottenkugel" | "querschlaeger" | "kettenknall" | "maehdrama" | "nummernnatter" | "rutschruepel" | "mondmoebel";
+export type GameId = "mottenkugel" | "querschlaeger" | "kettenknall" | "maehdrama" | "nummernnatter" | "rutschruepel" | "mondmoebel" | "krapfenkrach" | "porzellanpanik";
 
 export interface GameInfo {
   id: GameId;
@@ -114,5 +116,29 @@ export const GAMES: readonly GameInfo[] = [
     duel: false,
     records: [1, 2],
     create: (o) => new Mondmoebel(o),
+  },
+  {
+    id: "krapfenkrach",
+    name: "Krapfenkrach",
+    text: t("Zwei Bäcker, eine Backstube, viel zu volle Krapfen. Leg sie ab und lauf: Sie platzen und spritzen Marmelade in alle vier Richtungen. Das räumt Mehlsäcke weg, darin stecken mehr Krapfen, mehr Marmelade, Rollschuhe und das Nudelholz zum Wegschubsen. Nach einer Weile wird der Platz eng. Wer zuerst 5 Runden sauber bleibt, gewinnt.", "Two bakers, one bakery, far too much filling. Drop your doughnuts and run: they burst and squirt jam in all four directions. That clears flour sacks, which hide more doughnuts, more jam, roller skates and the rolling pin for shoving. After a while, space gets tight. First to stay clean for 5 rounds wins."),
+    one: t("Gegen den Computer", "Against the computer"),
+    two: t("Gegeneinander", "Against each other"),
+    stick: t("laufen; mit Nudelholz gegen Krapfen laufen schubst sie weg", "walk; with the rolling pin, walk into doughnuts to shove them"),
+    fire: t("Krapfen ablegen", "drop a doughnut"),
+    duel: true,
+    records: [],
+    create: (o) => new Krapfenkrach(o),
+  },
+  {
+    id: "porzellanpanik",
+    name: "Porzellanpanik",
+    text: t("Ein Flummi im Geschirrschrank. Halte ihn mit dem Tablett in der Luft, bis kein Teller mehr heil ist. Am Rand des Tabletts fliegt er flacher weg. Schüsseln brauchen zwei Treffer, Pfannen halten alles aus. Fang auf, was herausfällt: breites Tablett, Honig, drei Flummis, Erbsenkanone und mehr.", "A bouncy ball in the china cabinet. Keep it up with your tray until not a single plate is left. It flies off flatter from the edge of the tray. Bowls take two hits, pans take anything. Catch what falls out: a wide tray, honey, three balls, a pea cannon and more."),
+    one: t("Allein im Porzellanladen", "Alone in the china shop"),
+    two: t("Zusammen mit zwei Tabletts", "Together with two trays"),
+    stick: t("Tablett nach links und rechts schieben", "slide the tray left and right"),
+    fire: t("Flummi loslassen, mit Erbsenkanone schießen", "release the ball, shoot with the pea cannon"),
+    duel: false,
+    records: [1, 2],
+    create: (o) => new Porzellanpanik(o),
   },
 ];
