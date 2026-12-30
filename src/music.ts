@@ -1,10 +1,12 @@
 import type { GameId } from "./games";
+import { t } from "./i18n";
 
 /**
  * Eigene Stücke, gespielt wie auf dem Soundchip eines Heimcomputers von 1982: drei Stimmen, Pulswellen mit wandernder
  * Breite, Akkorde als rasend schnelle Arpeggios, dazu Trommeln aus Rauschen.
  */
 export interface Song {
+  name: string;
   /** Schläge pro Minute. */
   bpm: number;
   /** Grundton als MIDI-Nummer. */
@@ -29,56 +31,56 @@ export const SCALES = {
 } as const;
 
 export const SONGS: Record<GameId, Song> = {
-  // Nachts an der Laterne
   mottenkugel: {
+    name: t("Nachts an der Laterne", "Night at the Lantern"),
     bpm: 118, root: 57, scale: "moll", chords: "11416455", bass: "r...r.o.r...f.o.", drums: "k..hs..hk.khs..h",
     a: "1-3-5-6- 5---3--- 4-6-a-b- a---5--- 6-a-c-b- a-6-4--- 5-7-b-a- 7---5---",
     b: "a-abc-b- a-5-3--- d-dcd-c- c-a-5--- c-cbc-a- 6-a-d--- b-bab-7- 5-7-b---",
   },
-  // Galopp durch die Prärie
   querschlaeger: {
+    name: t("Galopp durch die Prärie", "Prairie Gallop"),
     bpm: 148, root: 52, scale: "moll", chords: "17671371", bass: "r.rrr.rrf.fff.oo", drums: "k.hhs.hhk.hhs.hh",
     a: "1--35--- 4--27--- 6--ac--- b--a7--- 5--ac-b- c-b-7--- b-a-7-4- 5---a---",
     b: "e---c-a- d---b--- c-a-6--- b---7-b- c--cc-e- e-d-c-7- b-d-b-7- a-------",
   },
-  // Schweres Gerät
   kettenknall: {
+    name: t("Schweres Gerät", "Heavy Machinery"),
     bpm: 126, root: 50, scale: "moll", chords: "11671145", bass: "r.r.r.r.r.r.o.f.", drums: "k.k.s..kk.k.s.ss",
     a: "1-1-5-5- 3-2-1--- 6-6-a-a- b-a-7--- c-b-a-5- a---5-3- 4-6-a-d- b---7---",
     b: "a--a5--5 c--ba--- c-c-a-6- 7-7-b--- e-d-c-b- a-5-3-5- 6-a-d-c- b---5---",
   },
-  // Polka im Schrebergarten
   maehdrama: {
+    name: t("Polka im Schrebergarten", "Garden Plot Polka"),
     bpm: 138, root: 55, scale: "dur", chords: "14511451", bass: "r...f...r...f...", drums: "k.h.s.h.k.h.s.hh",
     a: "5-3-1-3- 4-6-a--- 7-5-2-5- 3---1--- 1-3-5-a- a-6-4-6- 5-b-7-6- 5---1---",
     b: "c-cba-5- 6-a-6-4- 5-7-b-7- a---5--- c-d-e-c- d-c-a-6- 7-a-b-7- a-------",
   },
-  // Schleichender Funk
   nummernnatter: {
+    name: t("Schleichender Funk", "Slithering Funk"),
     bpm: 112, root: 57, scale: "dorisch", chords: "14143471", bass: "r..r..o.r.r..fo.", drums: "k.hhs.hkh.k.s.hh",
     a: "1.3.5-4. 6.4.1--- 5.5.3-1. 4---6--- 7-5-3.5. 6.a.6-4- 7.4.2.4. 5---1---",
     b: "a..ac-b- a-6-4--- c..ce-d- d-a-6--- c-7-5-7- a-d-a-6- b-7-4-7- a-------",
   },
-  // Watscheln auf dünnem Eis
   rutschruepel: {
+    name: t("Watscheln auf dünnem Eis", "Waddling on Thin Ice"),
     bpm: 132, root: 60, scale: "dur", chords: "16451645", bass: "r..or..or..or.fo", drums: "k..hs..hk.h.s.h.",
     a: "3.5.a-5. 6.a.c-a. a.6.4-6. 7---5--- 5.a.c-a. c.a.6-a. d.c.a.6. b---7---",
     b: "e-e.c-a- c-b-a-6- d-d.a-6- b-a-7-5- e-g-e-c- c-d-c-a- a-b-d-c- b-7-5---",
   },
-  // Schweben
   mondmoebel: {
+    name: t("Schweben", "Floating"),
     bpm: 96, root: 54, scale: "moll", chords: "16371645", bass: "r.....r...o.....", drums: "k.......s.....h.",
     a: "5------- 3---1--- 7---5--- 4---2--- 5---a--- c---a--- 6-----a- 7-------",
     b: "a---c-e- c---a-6- 7---e--- d-c-b--- c-----b- a---6--- d---a-6- 5---7-b-",
   },
-  // Verfolgungsjagd in der Backstube
   krapfenkrach: {
+    name: t("Verfolgungsjagd in der Backstube", "Bakery Chase"),
     bpm: 144, root: 52, scale: "moll", chords: "15151451", bass: "r.o.r.o.r.o.f.o.", drums: "k.h.s.h.k.k.s.hs",
     a: "1-121-3- 2-125-7- 3-235-a- 7-5-2--- 5-565-a- a-6-4-6- 5-7-b-7- a---1---",
     b: "a-7-a-c- b-a-7-5- c-b-c-e- b---5--- e-c-a-c- d-a-6-a- 7-b-5-7- a-------",
   },
-  // Feine Gesellschaft in Eile: einmal durch den Quintenzirkel
   porzellanpanik: {
+    name: t("Feine Gesellschaft in Eile", "High Society in a Hurry"),
     bpm: 140, root: 57, scale: "moll", chords: "14736251", bass: "r...o...r.r.o.f.", drums: "k.h.s.h.k.h.s.h.",
     a: "a-5-3-5- a-6-4-6- b-7-4-7- c-7-5-7- c-a-6-a- b-6-4-6- b-7-5-7- a---5---",
     b: "c-b-a--- d-c-a-6- d-c-b-7- e-d-c-7- c-d-c-a- d-c-b-6- 7-5-7-b- a-------",

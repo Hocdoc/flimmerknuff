@@ -3,11 +3,12 @@ import "@fontsource-variable/familjen-grotesk/wght.css";
 import "./style.css";
 import { H, IDLE, W, type Game, type PlayerIndex, type Skill } from "./game";
 import { Finale } from "./finale";
-import { GAMES, type GameInfo } from "./games";
+import { GAMES, type GameId, type GameInfo } from "./games";
 import { english, t } from "./i18n";
 import { clearInput, listenKeys, listenPad, readInput } from "./input";
 import { checksum, seeded } from "./lockstep";
 import { checkInvitation, invite, onlineReady, type OnlineEvents, type Session } from "./online";
+import { SONGS } from "./music";
 import { playSound, rewindTune, setMuted, setTune, unlockSound } from "./sound";
 
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
@@ -58,6 +59,8 @@ let finale: Finale | null = null;
 let outcome = { text: "", isRecord: false };
 /** Gesetzt, solange auf zwei Geräten gespielt wird. */
 let online: Session | null = null;
+/** So viele Stücke hat jemand seit der Spielwahl weitergeschaltet. */
+let skipped = 0;
 
 const recordKey = (i: GameInfo, p: number) => `rekord.${i.id}.${p}.${SKILLS[skill]}`;
 
@@ -73,6 +76,7 @@ function startDemo(): void {
 }
 
 function choose(next: GameInfo): void {
+  if (next !== info) skipped = 0; // jedes Spiel beginnt mit seinem eigenen Stück
   info = next;
   store.set("spiel", info.id);
   $("#name").textContent = info.name;
@@ -140,6 +144,7 @@ function play(count: 1 | 2, random: () => number = Math.random): void {
 }
 
 function leave(): void {
+  sampleUntil = 0;
   const wasOnline = online !== null;
   online?.leave();
   online = null;
@@ -176,6 +181,7 @@ function pause(remote = false): void {
 }
 
 function resume(remote = false): void {
+  sampleUntil = 0;
   if (mode !== "paused") return;
   if (remote && document.hidden) return online?.pause(); // hier schaut gerade niemand zu
   if (!remote) online?.resume();
@@ -265,13 +271,32 @@ function stepOnline(session: Session): void {
 
 let musicOn = true;
 let effectsOn = true;
-/** Bis dahin spielt auf der Startseite eine Hörprobe. */
+/** Bis dahin spielt auf der Startseite und in der Pause eine Hörprobe. */
 let sampleUntil = 0;
 
 /** Musik läuft im Spiel bis zur Entscheidung, dann übernimmt die Schlussszene. */
 function syncTune(): void {
-  const wanted = mode === "play" ? !game.result : mode === "demo" && performance.now() < sampleUntil;
-  setTune(musicOn && wanted ? info.id : null);
+  const wanted = (mode === "play" && !game.result) || performance.now() < sampleUntil;
+  setTune(musicOn && wanted ? currentTune() : null);
+}
+
+function currentTune(): GameId {
+  const ids = GAMES.map((item) => item.id);
+  return ids[(ids.indexOf(info.id) + skipped) % ids.length]!;
+}
+
+function nextTune(): void {
+  skipped++;
+  unlockSound();
+  rewindTune();
+  if (!musicOn) {
+    musicOn = true;
+    store.set("musik", "an");
+    applySound();
+  }
+  // Außerhalb des laufenden Spiels nur eine Hörprobe
+  if (mode !== "play") sampleUntil = performance.now() + 9000;
+  toast(`♪ ${SONGS[currentTune()].name}`);
 }
 
 function drawNoise(): void {
@@ -374,7 +399,7 @@ for (const el of document.querySelectorAll(".music"))
     store.set("musik", musicOn ? "an" : "aus");
     applySound();
     unlockSound();
-    if (musicOn && mode === "demo") {
+    if (musicOn && mode !== "play") {
       rewindTune();
       sampleUntil = performance.now() + 9000;
     }
@@ -494,6 +519,7 @@ addEventListener("keydown", (e) => {
   // Noch gedrückte Feuertaste soll im Ergebnisfenster nichts auslösen.
   if (e.repeat && !overlay.hidden) e.preventDefault();
   const pauseKey = e.code === "Escape" || (e.code === "KeyP" && !e.ctrlKey && !e.metaKey && !e.altKey);
+  if (e.code === "KeyN" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) nextTune();
   if (pauseKey && !e.repeat) mode === "paused" ? resume() : pause();
 });
 
