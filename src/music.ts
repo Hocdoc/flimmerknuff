@@ -1,0 +1,305 @@
+import type { GameId } from "./games";
+
+/**
+ * Eigene Stücke, gespielt wie auf dem Soundchip eines Heimcomputers von 1982: drei Stimmen, Pulswellen mit wandernder
+ * Breite, Akkorde als rasend schnelle Arpeggios, dazu Trommeln aus Rauschen.
+ */
+export interface Song {
+  /** Schläge pro Minute. */
+  bpm: number;
+  /** Grundton als MIDI-Nummer. */
+  root: number;
+  scale: keyof typeof SCALES;
+  /** Je Takt die Stufe des Akkords. */
+  chords: string;
+  /** Je Sechzehntel: r Grundton, f Quinte, o Oktave, . weiterklingen. */
+  bass: string;
+  /** Je Sechzehntel: k große Trommel, s kleine Trommel, h Becken. */
+  drums: string;
+  /** Zwei Melodien zu acht Takten, je Achtel: 1–7 Tonstufe, a–g dieselben eine Oktave höher, - halten, . Pause. */
+  a: string;
+  b: string;
+}
+
+/** moll: Beim Akkord der fünften Stufe wird der Leitton erhöht. */
+export const SCALES = {
+  dur: [0, 2, 4, 5, 7, 9, 11],
+  moll: [0, 2, 3, 5, 7, 8, 10],
+  dorisch: [0, 2, 3, 5, 7, 9, 10],
+} as const;
+
+export const SONGS: Record<GameId, Song> = {
+  // Nachts an der Laterne
+  mottenkugel: {
+    bpm: 118, root: 57, scale: "moll", chords: "11416455", bass: "r...r.o.r...f.o.", drums: "k..hs..hk.khs..h",
+    a: "1-3-5-6- 5---3--- 4-6-a-b- a---5--- 6-a-c-b- a-6-4--- 5-7-b-a- 7---5---",
+    b: "a-abc-b- a-5-3--- d-dcd-c- c-a-5--- c-cbc-a- 6-a-d--- b-bab-7- 5-7-b---",
+  },
+  // Galopp durch die Prärie
+  querschlaeger: {
+    bpm: 148, root: 52, scale: "moll", chords: "17671371", bass: "r.rrr.rrf.fff.oo", drums: "k.hhs.hhk.hhs.hh",
+    a: "1--35--- 4--27--- 6--ac--- b--a7--- 5--ac-b- c-b-7--- b-a-7-4- 5---a---",
+    b: "e---c-a- d---b--- c-a-6--- b---7-b- c--cc-e- e-d-c-7- b-d-b-7- a-------",
+  },
+  // Schweres Gerät
+  kettenknall: {
+    bpm: 126, root: 50, scale: "moll", chords: "11671145", bass: "r.r.r.r.r.r.o.f.", drums: "k.k.s..kk.k.s.ss",
+    a: "1-1-5-5- 3-2-1--- 6-6-a-a- b-a-7--- c-b-a-5- a---5-3- 4-6-a-d- b---7---",
+    b: "a--a5--5 c--ba--- c-c-a-6- 7-7-b--- e-d-c-b- a-5-3-5- 6-a-d-c- b---5---",
+  },
+  // Polka im Schrebergarten
+  maehdrama: {
+    bpm: 138, root: 55, scale: "dur", chords: "14511451", bass: "r...f...r...f...", drums: "k.h.s.h.k.h.s.hh",
+    a: "5-3-1-3- 4-6-a--- 7-5-2-5- 3---1--- 1-3-5-a- a-6-4-6- 5-b-7-6- 5---1---",
+    b: "c-cba-5- 6-a-6-4- 5-7-b-7- a---5--- c-d-e-c- d-c-a-6- 7-a-b-7- a-------",
+  },
+  // Schleichender Funk
+  nummernnatter: {
+    bpm: 112, root: 57, scale: "dorisch", chords: "14143471", bass: "r..r..o.r.r..fo.", drums: "k.hhs.hkh.k.s.hh",
+    a: "1.3.5-4. 6.4.1--- 5.5.3-1. 4---6--- 7-5-3.5. 6.a.6-4- 7.4.2.4. 5---1---",
+    b: "a..ac-b- a-6-4--- c..ce-d- d-a-6--- c-7-5-7- a-d-a-6- b-7-4-7- a-------",
+  },
+  // Watscheln auf dünnem Eis
+  rutschruepel: {
+    bpm: 132, root: 60, scale: "dur", chords: "16451645", bass: "r..or..or..or.fo", drums: "k..hs..hk.h.s.h.",
+    a: "3.5.a-5. 6.a.c-a. a.6.4-6. 7---5--- 5.a.c-a. c.a.6-a. d.c.a.6. b---7---",
+    b: "e-e.c-a- c-b-a-6- d-d.a-6- b-a-7-5- e-g-e-c- c-d-c-a- a-b-d-c- b-7-5---",
+  },
+  // Schweben
+  mondmoebel: {
+    bpm: 96, root: 54, scale: "moll", chords: "16371645", bass: "r.....r...o.....", drums: "k.......s.....h.",
+    a: "5------- 3---1--- 7---5--- 4---2--- 5---a--- c---a--- 6-----a- 7-------",
+    b: "a---c-e- c---a-6- 7---e--- d-c-b--- c-----b- a---6--- d---a-6- 5---7-b-",
+  },
+  // Verfolgungsjagd in der Backstube
+  krapfenkrach: {
+    bpm: 144, root: 52, scale: "moll", chords: "15151451", bass: "r.o.r.o.r.o.f.o.", drums: "k.h.s.h.k.k.s.hs",
+    a: "1-121-3- 2-125-7- 3-235-a- 7-5-2--- 5-565-a- a-6-4-6- 5-7-b-7- a---1---",
+    b: "a-7-a-c- b-a-7-5- c-b-c-e- b---5--- e-c-a-c- d-a-6-a- 7-b-5-7- a-------",
+  },
+  // Feine Gesellschaft in Eile: einmal durch den Quintenzirkel
+  porzellanpanik: {
+    bpm: 140, root: 57, scale: "moll", chords: "14736251", bass: "r...o...r.r.o.f.", drums: "k.h.s.h.k.h.s.h.",
+    a: "a-5-3-5- a-6-4-6- b-7-4-7- c-7-5-7- c-a-6-a- b-6-4-6- b-7-5-7- a---5---",
+    b: "c-b-a--- d-c-a-6- d-c-b-7- e-d-c-7- c-d-c-a- d-c-b-6- 7-5-7-b- a-------",
+  },
+};
+
+export const compact = (melody: string) => melody.replaceAll(" ", "");
+const midi = (n: number) => 440 * 2 ** ((n - 69) / 12);
+
+/** Halbtöne über dem Grundton für eine Tonstufe (0 = Grundton, 7 = Oktave) zum Akkord chord (1–7). */
+export function pitch(song: Song, degree: number, chord: number): number {
+  const step = ((degree % 7) + 7) % 7;
+  const lift = song.scale === "moll" && chord === 5 && step === 6 ? 1 : 0;
+  return SCALES[song.scale][step]! + 12 * Math.floor(degree / 7) + lift;
+}
+
+/** Vier Takte Vorspiel, dann A, A mit Oberstimme, B. */
+const FORM = [
+  { bars: 4, lead: null, high: false },
+  { bars: 8, lead: "a", high: false },
+  { bars: 8, lead: "a", high: true },
+  { bars: 8, lead: "b", high: false },
+] as const;
+export const LOOP = FORM.reduce((n, f) => n + f.bars, 0) * 16;
+/** So weit plant der Spieler voraus, damit ein Ruckeln im Spiel die Musik nicht stört. */
+const AHEAD = 0.35;
+/** Arpeggios wechseln 50-mal pro Sekunde den Ton, im Takt des alten Fernsehbilds. */
+const FRAME = 0.02;
+
+interface Voice {
+  osc: OscillatorNode;
+  env: GainNode;
+}
+
+export class Tune {
+  private out: GainNode;
+  private voices: { lead: Voice; arp: Voice; bass: Voice };
+  private filter: BiquadFilterNode;
+  private noise: AudioBuffer;
+  private sources: AudioScheduledSourceNode[] = [];
+  private next: number;
+
+  constructor(
+    private ctx: BaseAudioContext,
+    target: AudioNode,
+    private song: Song,
+    public step = 0,
+  ) {
+    this.next = ctx.currentTime + 0.06;
+    this.out = ctx.createGain();
+    // Im Hintergrund, Effekte sollen deutlich darüber liegen
+    this.out.gain.value = 0.065;
+    this.out.connect(target);
+
+    const echo = ctx.createDelay(1);
+    echo.delayTime.value = this.sixteenth * 3;
+    const wet = ctx.createGain();
+    wet.gain.value = 0.28;
+    echo.connect(wet).connect(this.out);
+
+    this.filter = ctx.createBiquadFilter();
+    this.filter.type = "lowpass";
+    this.filter.Q.value = 7;
+    this.filter.connect(this.out);
+
+    this.voices = { lead: this.voice(0.31, 0.3), arp: this.voice(0.17, 0.35), bass: this.voice(0.11, 0.25) };
+    this.voices.lead.env.connect(this.out);
+    this.voices.lead.env.connect(echo);
+    this.voices.arp.env.connect(this.out);
+    this.voices.bass.env.connect(this.filter);
+    const vibrato = this.run(ctx.createOscillator());
+    vibrato.frequency.value = 5.5;
+    const depth = ctx.createGain();
+    depth.gain.value = 9;
+    vibrato.connect(depth).connect(this.voices.lead.osc.detune);
+
+    this.noise = ctx.createBuffer(1, ctx.sampleRate / 2, ctx.sampleRate);
+    const data = this.noise.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  }
+
+  private get sixteenth(): number {
+    return 15 / this.song.bpm;
+  }
+
+  private run<T extends AudioScheduledSourceNode>(source: T): T {
+    source.start();
+    this.sources.push(source);
+    return source;
+  }
+
+  /** Pulswelle: ein Sägezahn über einer wandernden Schwelle, dahinter ohne Gleichanteil. */
+  private voice(sweep: number, width: number): Voice {
+    const { ctx } = this;
+    const osc = this.run(ctx.createOscillator());
+    osc.type = "sawtooth";
+    const shaper = ctx.createWaveShaper();
+    shaper.curve = Float32Array.from({ length: 1025 }, (_, i) => Math.max(-1, Math.min(1, (i - 512) / 6)));
+    shaper.oversample = "2x";
+    const pre = ctx.createGain();
+    pre.gain.value = 0.55;
+    osc.connect(pre).connect(shaper);
+    const lfo = this.run(ctx.createOscillator());
+    lfo.type = "triangle";
+    lfo.frequency.value = sweep;
+    const depth = ctx.createGain();
+    depth.gain.value = width;
+    lfo.connect(depth).connect(shaper);
+    const clean = ctx.createBiquadFilter();
+    clean.type = "highpass";
+    clean.frequency.value = 25;
+    const env = ctx.createGain();
+    env.gain.value = 0;
+    shaper.connect(clean).connect(env);
+    return { osc, env };
+  }
+
+  private note(v: Voice, t: number, semitones: number, seconds: number, volume: number, rest: number): void {
+    v.osc.frequency.setValueAtTime(midi(this.song.root + semitones), t);
+    v.env.gain.setTargetAtTime(volume, t, 0.003);
+    v.env.gain.setTargetAtTime(volume * rest, t + 0.03, 0.09);
+    v.env.gain.setTargetAtTime(0, t + seconds * 0.9, 0.015);
+  }
+
+  private hit(kind: string, t: number): void {
+    const { ctx } = this;
+    const env = ctx.createGain();
+    const [length, volume] = kind === "k" ? [0.16, 0.6] : kind === "s" ? [0.15, 0.3] : [0.04, 0.1];
+    env.gain.setValueAtTime(volume, t);
+    env.gain.exponentialRampToValueAtTime(0.001, t + length);
+    env.connect(this.out);
+    if (kind !== "h") {
+      const osc = ctx.createOscillator();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(kind === "k" ? 190 : 260, t);
+      osc.frequency.exponentialRampToValueAtTime(kind === "k" ? 42 : 120, t + 0.09);
+      osc.connect(env);
+      osc.start(t);
+      osc.stop(t + length);
+    }
+    if (kind !== "k") {
+      const src = ctx.createBufferSource();
+      src.buffer = this.noise;
+      const tint = ctx.createBiquadFilter();
+      tint.type = "highpass";
+      tint.frequency.value = kind === "h" ? 7000 : 1400;
+      src.connect(tint).connect(env);
+      src.start(t, Math.random() * 0.3);
+      src.stop(t + length);
+    }
+  }
+
+  /** Alles planen, was bis zum Zeitpunkt until erklingt. */
+  schedule(until = this.ctx.currentTime + AHEAD): void {
+    // Nach einem langen Aussetzer nicht alles Versäumte auf einmal spielen.
+    this.next = Math.max(this.next, this.ctx.currentTime);
+    while (this.next < until) {
+      this.play(this.step, this.next);
+      this.step = (this.step + 1) % LOOP;
+      this.next += this.sixteenth;
+    }
+  }
+
+  private play(step: number, t: number): void {
+    const { song, voices } = this;
+    let bar = Math.floor(step / 16);
+    const at = step % 16;
+    let part: (typeof FORM)[number] = FORM[0];
+    for (part of FORM) {
+      if (bar < part.bars) break;
+      bar -= part.bars;
+    }
+    const chord = Number(song.chords[bar]);
+    const length = this.sixteenth;
+
+    const drum = song.drums[at]!;
+    if (drum !== ".") this.hit(drum, t);
+
+    const low = song.bass[at]!;
+    if (low !== ".") {
+      const hold = song.bass.slice(at + 1).search(/[rfo]/);
+      const deg = chord - 1 + (low === "f" ? 4 : low === "o" ? 7 : 0);
+      this.note(voices.bass, t, pitch(song, deg, chord) - 24, length * (hold < 0 ? 16 - at : hold + 1), 0.42, 0.6);
+    }
+    if (at === 0) {
+      // Filterfahrt über vier Takte
+      const open = 500 + 1900 * Math.abs(((bar % 4) + 1) / 4 - 0.25);
+      this.filter.frequency.setTargetAtTime(open, t, length * 6);
+    }
+
+    if (at % 4 === 0) {
+      const { osc, env } = voices.arp;
+      const tones = [0, 2, 4, 7].map((n) => midi(song.root + 12 + pitch(song, chord - 1 + n, chord) - (chord > 4 ? 12 : 0)));
+      const count = Math.floor((length * 4) / FRAME);
+      for (let i = 0; i < count; i++) osc.frequency.setValueAtTime(tones[i % 4]!, t + i * FRAME);
+      env.gain.setTargetAtTime(part.lead ? 0.12 : 0.18, t, 0.004);
+      env.gain.setTargetAtTime(0.03, t + length, 0.06);
+    }
+
+    if (part.lead && at % 2 === 0) {
+      const melody = compact(song[part.lead]);
+      const i = bar * 8 + at / 2;
+      const c = melody[i]!;
+      if (c === "." || c === "-") return;
+      const hold = melody.slice(i + 1).search(/[^-]/);
+      const degree = "1234567abcdefg".indexOf(c);
+      const seconds = length * 2 * (hold < 0 ? melody.length - i : hold + 1);
+      this.note(voices.lead, t, pitch(song, degree, chord) + 12, seconds, 0.3, 0.7);
+      // Zweiter Durchgang: Jeder Ton springt kurz aus der Oktave herab.
+      if (part.high) {
+        const f = midi(song.root + pitch(song, degree, chord) + 12);
+        voices.lead.osc.frequency.setValueAtTime(f * 2, t);
+        voices.lead.osc.frequency.setValueAtTime(f, t + FRAME * 2);
+      }
+    }
+  }
+
+  stop(): void {
+    const t = this.ctx.currentTime;
+    this.out.gain.setTargetAtTime(0, t, 0.03);
+    for (const s of this.sources) s.stop(t + 0.25);
+    setTimeout(() => this.out.disconnect(), 400);
+  }
+}

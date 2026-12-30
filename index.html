@@ -27,7 +27,14 @@
           <button type="button" class="fullscreen" aria-label="Vollbild" aria-pressed="false">
             <svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" fill="none" stroke="currentColor" stroke-width="2" /></svg>
           </button>
-          <button type="button" id="pause">Pause</button>
+          <button type="button" id="pause" aria-label="Pause">
+            <svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><path d="M5 2v12M11 2v12" fill="none" stroke="currentColor" stroke-width="3" /></svg>
+            <span class="word">Pause</span>
+          </button>
+          <button type="button" id="quit" aria-label="Zur Auswahl">
+            <svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><path d="M2 2h5v5H2zM9 2h5v5H9zM2 9h5v5H2zM9 9h5v5H9z" fill="currentColor" /></svg>
+            <span class="word"><span lang="de">Zur Auswahl</span><span lang="en">All games</span></span>
+          </button>
         </div>
         <div class="screen">
           <div class="tube">
@@ -39,11 +46,16 @@
                 <button type="button" class="main" id="again"></button>
                 <button type="button" id="leave"><span lang="de">Zur Auswahl</span><span lang="en">All games</span></button>
               </div>
+              <div class="row">
+                <button type="button" class="knob effects" aria-pressed="true"><span lang="de">Effekte</span><span lang="en">Effects</span></button>
+                <button type="button" class="knob music" aria-pressed="true"><span lang="de">Musik</span><span lang="en">Music</span></button>
+              </div>
             </div>
           </div>
         </div>
         <div class="knobs home">
-          <button type="button" class="knob" id="sound" aria-pressed="true"><span lang="de">Ton</span><span lang="en">Sound</span></button>
+          <button type="button" class="knob effects" aria-pressed="true"><span lang="de">Effekte</span><span lang="en">Effects</span></button>
+          <button type="button" class="knob music" aria-pressed="true"><span lang="de">Musik</span><span lang="en">Music</span></button>
           <button type="button" class="knob" id="preview" aria-pressed="true"><span lang="de">Vorschau</span><span lang="en">Preview</span></button>
           <button type="button" class="knob fullscreen" aria-pressed="false"><span lang="de">Vollbild</span><span lang="en">Fullscreen</span></button>
         </div>

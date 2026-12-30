@@ -8,7 +8,7 @@ import { english, t } from "./i18n";
 import { clearInput, listenKeys, listenPad, readInput } from "./input";
 import { checksum, seeded } from "./lockstep";
 import { checkInvitation, invite, onlineReady, type OnlineEvents, type Session } from "./online";
-import { playSound, setMuted, unlockSound } from "./sound";
+import { playSound, rewindTune, setMuted, setTune, unlockSound } from "./sound";
 
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const canvas = $<HTMLCanvasElement>("#canvas");
@@ -117,6 +117,8 @@ function showRecords(): void {
 function play(count: 1 | 2, random: () => number = Math.random): void {
   players = count;
   unlockSound();
+  rewindTune();
+  sampleUntil = 0;
   clearInput();
   game = info.create({ players, skill, sound: playSound, random });
   if (mode === "demo") history.pushState({ playing: true }, "");
@@ -169,6 +171,7 @@ function pause(remote = false): void {
   if (mode !== "play" || game.result) return;
   if (!remote) online?.pause();
   mode = "paused";
+  syncTune();
   showOverlay("Pause", info.name, t("Weiterspielen", "Resume"));
 }
 
@@ -215,6 +218,8 @@ function finish(): void {
 }
 
 function updateHud(): void {
+  // Nach der Entscheidung gibt es nichts mehr anzuhalten.
+  $<HTMLButtonElement>("#pause").disabled = mode !== "play" || game.result !== null;
   const { scores, lives, clock, ...hudNow } = game.hud;
   const middle = finale ? game.result!.title : hudNow.middle;
   const set = (el: HTMLElement, text: string) => {
@@ -258,6 +263,17 @@ function stepOnline(session: Session): void {
   session.verify(() => checksum(game.state!()));
 }
 
+let musicOn = true;
+let effectsOn = true;
+/** Bis dahin spielt auf der Startseite eine Hörprobe. */
+let sampleUntil = 0;
+
+/** Musik läuft im Spiel bis zur Entscheidung, dann übernimmt die Schlussszene. */
+function syncTune(): void {
+  const wanted = mode === "play" ? !game.result : mode === "demo" && performance.now() < sampleUntil;
+  setTune(musicOn && wanted ? info.id : null);
+}
+
 function drawNoise(): void {
   for (let y = 0; y < H; y += 4)
     for (let x = 0; x < W; x += 8) {
@@ -272,6 +288,7 @@ let last = 0;
 let debt = 0;
 function frame(now: number): void {
   requestAnimationFrame(frame);
+  syncTune();
   debt = Math.min(debt + now - last, TICK * 5);
   last = now;
   if (mode === "demo" && !previewOn) return;
@@ -334,20 +351,34 @@ function drawLabels(): void {
 function toggle(button: HTMLElement, on: boolean): void {
   button.setAttribute("aria-pressed", String(on));
 }
-let soundOn = store.get("ton") !== "aus";
+// Früher gab es nur einen Schalter für alles.
+const wasOn = (key: string) => (store.get(key) ?? store.get("ton")) !== "aus";
+effectsOn = wasOn("effekte");
+musicOn = wasOn("musik");
 const applySound = () => {
-  setMuted(!soundOn);
-  toggle($("#sound"), soundOn);
+  setMuted(!effectsOn);
+  for (const el of document.querySelectorAll<HTMLElement>(".effects")) toggle(el, effectsOn);
+  for (const el of document.querySelectorAll<HTMLElement>(".music")) toggle(el, musicOn);
 };
-$("#sound").addEventListener("click", () => {
-  soundOn = !soundOn;
-  store.set("ton", soundOn ? "an" : "aus");
-  applySound();
-  if (soundOn) {
+for (const el of document.querySelectorAll(".effects"))
+  el.addEventListener("click", () => {
+    effectsOn = !effectsOn;
+    store.set("effekte", effectsOn ? "an" : "aus");
+    applySound();
     unlockSound();
     playSound("pick");
-  }
-});
+  });
+for (const el of document.querySelectorAll(".music"))
+  el.addEventListener("click", () => {
+    musicOn = !musicOn;
+    store.set("musik", musicOn ? "an" : "aus");
+    applySound();
+    unlockSound();
+    if (musicOn && mode === "demo") {
+      rewindTune();
+      sampleUntil = performance.now() + 9000;
+    }
+  });
 $("#preview").addEventListener("click", () => {
   previewOn = !previewOn;
   toggle($("#preview"), previewOn);
@@ -443,8 +474,16 @@ $("#again").addEventListener("click", () => {
     if (mode === "over") $("#overlay-text").textContent = t("Warte auf das andere Gerät …", "Waiting for the other device …");
   } else play(players);
 });
-$("#leave").addEventListener("click", () => history.back());
+/** Der Browser geht erst nach dem Klick zurück; ein Doppelklick darf nicht die ganze Seite verlassen. */
+let leaving = false;
+for (const id of ["#leave", "#quit"])
+  $(id).addEventListener("click", () => {
+    if (leaving || mode === "demo") return;
+    leaving = true;
+    history.back();
+  });
 addEventListener("popstate", () => {
+  leaving = false;
   if (mode !== "demo") leave();
   else if (history.state?.playing) history.back(); // „Vorwärts“ führt in kein laufendes Spiel zurück
 });
@@ -467,6 +506,7 @@ addEventListener("pointerdown", (e) => e.pointerType === "touch" && useTouch(tru
 if (english) {
   if (!linked) document.title = "Flimmerknuff: nine retro video games for one or two players";
   $(".hud .fullscreen").setAttribute("aria-label", "Fullscreen");
+  $("#quit").setAttribute("aria-label", "All games");
 }
 applySound();
 toggle($("#preview"), previewOn);

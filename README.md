@@ -30,6 +30,7 @@ pnpm build    # fertige Seite in dist/, läuft in jedem Verzeichnis eines Webser
 - `src/games/`: je Spiel eine Datei mit Regeln, Zeichnen und Computerspieler. Neue Spiele in `index.ts` eintragen.
 - `src/game.ts`: gemeinsame Schnittstelle. Ein Spiel rechnet 60 Schritte pro Sekunde auf 320 × 240 Pixeln.
 - `src/input.ts`: Tastatur, Gamepad und Touch. `src/gfx.ts`: Sprites als Text. `src/sound.ts`: erzeugte Töne.
+- `src/music.ts`: ein eigenes Stück je Spiel, notiert als Text, im Klang alter Soundchips.
 
 ## Rechte
 

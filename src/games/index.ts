@@ -47,7 +47,7 @@ export const GAMES: readonly GameInfo[] = [
   {
     id: "querschlaeger",
     name: "Querschläger",
-    text: t("Zwei Cowboys, eine Wüste, jeder hat nur eine Kugel in der Luft. Sie prallt an Zaun, Boden und Hindernissen ab und trägt die Farbe des Schützen. Die eigene tut dir nichts. 16 Schauplätze, in der Mitte Kisten mit Stern, Fächerschuss, Dynamit und mehr. Vorsicht vor Pulverfässern und Zügen! Wer zuerst 10 Punkte hat, gewinnt.", "Two cowboys, one desert, and only one bullet each in the air. It bounces off the fence, the ground and obstacles and has its shooter's color. Your own can't hurt you. 16 places, with crates in the middle holding a star, a fan shot, dynamite and more. Watch out for powder kegs and trains! First to 10 points wins."),
+    text: t("Zwei Cowboys, eine Wüste, jeder hat nur eine Kugel in der Luft. Sie prallt an Zaun, Boden und Hindernissen ab und trägt die Farbe des Schützen. Die eigene tut dir nichts. 24 Schauplätze, in der Mitte Kisten mit elf Extras: Stern, Fächerschuss, Dynamit, Geisterkugeln und mehr. Vorsicht vor Pulverfässern und Zügen! Wer zuerst 10 Punkte hat, gewinnt.", "Two cowboys, one desert, and only one bullet each in the air. It bounces off the fence, the ground and obstacles and has its shooter's color. Your own can't hurt you. 24 places, with crates in the middle holding eleven extras: a star, a fan shot, dynamite, ghost bullets and more. Watch out for powder kegs and trains! First to 10 points wins."),
     one: t("Gegen den Computer", "Against the computer"),
     two: t("Gegeneinander", "Against each other"),
     stick: t("überall hinlaufen; bei gedrücktem Feuer umdrehen und in alle Richtungen zielen (Tasten: zweimal hoch heißt senkrecht)", "walk anywhere; while holding fire, turn and aim in any direction (keys: up twice aims straight up)"),
@@ -60,7 +60,7 @@ export const GAMES: readonly GameInfo[] = [
   {
     id: "kettenknall",
     name: "Kettenknall",
-    text: t("Panzerduell zwischen Mauern. Jeder hat bis zu zwei Granaten in der Luft, sie prallen dreimal ab. Wer getroffen wird, schleudert davon. Nach 2:16 Minuten gewinnen die meisten Treffer.", "A tank duel between walls. Each tank can have two shells in the air, and they bounce three times. Whoever gets hit is sent spinning. After 2:16 minutes, the most hits win."),
+    text: t("Panzerduell zwischen Mauern. Jeder hat bis zu zwei Granaten in der Luft, sie prallen dreimal ab. Wer getroffen wird, schleudert davon. Zweimal je Partie wechselt der Schauplatz, zehn gibt es. Ziegel lassen sich zerschießen, über Wasser fliegen nur Granaten. Kisten bringen Schild, Turbo, Lenkraketen, Minen und mehr. Nach 2:16 Minuten gewinnen die meisten Treffer.", "A tank duel between walls. Each tank can have two shells in the air, and they bounce three times. Whoever gets hit is sent spinning. The scene changes twice per match, and there are ten. Bricks can be shot to pieces, and only shells cross water. Crates bring a shield, turbo, homing rockets, mines and more. After 2:16 minutes, the most hits win."),
     one: t("Gegen den Computer", "Against the computer"),
     two: t("Gegeneinander", "Against each other"),
     stick: t("fahren und drehen; am Handy: leicht ziehen dreht nur", "drive and turn; on phones, a light pull only turns"),

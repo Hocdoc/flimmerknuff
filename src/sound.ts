@@ -1,3 +1,6 @@
+import type { GameId } from "./games";
+import { SONGS, Tune } from "./music";
+
 /** Alle Geräusche entstehen im Browser, es gibt keine Audiodateien. */
 export type SoundName = "shoot" | "bounce" | "hit" | "boom" | "tick" | "mow" | "pick" | "water" | "turn" | "slide" | "splash" | "burn" | "whistle" | "moo" | "firework" | "plop" | "splat" | "clink" | "shatter" | "triumph" | "defeat" | "win" | "lose" | MothSound;
 /** Klänge von Mottenkugel. */
@@ -5,6 +8,8 @@ type MothSound = "throw" | "moth" | "wool" | "puff" | "lamp" | "dusted" | "life"
 
 let audio: AudioContext | null = null;
 let output: AudioNode | null = null;
+/** Hier hinein spielt die Musik. Laute Effekte drücken sie im gemeinsamen Kompressor kurz zurück. */
+let mixer: AudioNode | null = null;
 /** Gesamtlautstärke; der Kompressor dahinter verhindert Übersteuern, wenn viel zugleich klingt. */
 const VOLUME = 3;
 let noiseBuffer: AudioBuffer | null = null;
@@ -14,13 +19,40 @@ export function setMuted(value: boolean): void {
   muted = value;
 }
 
+let tune: Tune | null = null;
+let tuneId: GameId | null = null;
+let timer: ReturnType<typeof setInterval> | undefined;
+/** Hier geht das Stück nach einer Pause weiter. */
+let resumeAt = 0;
+
+/** Musik zu einem Spiel laufen lassen, null hält sie an. Darf in jedem Bild aufgerufen werden. */
+export function setTune(id: GameId | null): void {
+  if (!audio || !mixer || id === tuneId) return;
+  clearInterval(timer);
+  resumeAt = id && tuneId ? 0 : (tune?.step ?? resumeAt);
+  tune?.stop();
+  tune = null;
+  tuneId = id;
+  if (!id) return;
+  const playing = (tune = new Tune(audio, mixer, SONGS[id], resumeAt));
+  playing.schedule();
+  timer = setInterval(() => playing.schedule(), 80);
+}
+
+/** Das nächste Stück beginnt von vorn. */
+export function rewindTune(): void {
+  setTune(null);
+  resumeAt = 0;
+}
+
 /** Nur aus einer Nutzeraktion aufrufen, sonst bleibt der Browser stumm. */
 export function unlockSound(): void {
   if (!audio) {
     audio = new AudioContext();
     const gain = audio.createGain();
     gain.gain.value = VOLUME;
-    gain.connect(audio.createDynamicsCompressor()).connect(audio.destination);
+    mixer = audio.createDynamicsCompressor();
+    gain.connect(mixer).connect(audio.destination);
     output = gain;
   }
   if (audio.state !== "running") void audio.resume();

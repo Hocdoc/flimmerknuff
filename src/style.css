@@ -11,10 +11,23 @@
   --dick: "Bagel Fat One", "Familjen Grotesk Variable", system-ui, sans-serif;
 }
 
+/* Auf großen Monitoren wächst alles mit, denn alle Maße hängen an dieser Schriftgröße. */
+html {
+  font-size: max(100%, min(4px + 0.9vw, 2.2vh));
+}
+
 *,
 *::before,
 *::after {
   box-sizing: border-box;
+}
+svg[width="20"] {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+svg[width="30"] {
+  width: 1.9rem;
+  height: 1.9rem;
 }
 [hidden],
 html[lang="de"] [lang="en"],
@@ -114,7 +127,7 @@ header p {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 1.5rem;
+  gap: 0 1.5rem;
   padding: 0.6rem 0.75rem 0.5rem;
   color: var(--creme);
 }
@@ -134,7 +147,7 @@ header p {
   border-radius: 50%;
   background: linear-gradient(90deg, transparent 44%, var(--pflaume) 44% 56%, transparent 56%), #d9b98a;
   rotate: -60deg;
-  transition: rotate 0.2s;
+  transition: rotate 0.2s, scale 0.15s;
 }
 .knob[aria-pressed="true"]::before {
   rotate: 45deg;
@@ -436,9 +449,6 @@ legend {
   box-shadow: 0 0.3rem 0 #063a42;
   font-weight: 700;
 }
-.main:hover {
-  background: #0f6b79;
-}
 .main:active {
   translate: 0 0.2rem;
   box-shadow: 0 0.1rem 0 #063a42;
@@ -615,12 +625,21 @@ footer details p {
 .middle .clock:empty {
   display: none;
 }
+#pause,
+#quit {
+  white-space: nowrap;
+}
+#pause svg,
+#quit svg {
+  display: none;
+}
 .hud .fullscreen {
   display: grid;
   place-items: center;
   min-inline-size: 44px;
 }
 #pause,
+#quit,
 .hud .fullscreen {
   color: inherit;
   border: 2px solid currentcolor;
@@ -630,6 +649,7 @@ footer details p {
   padding: 0 0.7rem;
 }
 #pause:focus-visible,
+#quit:focus-visible,
 .hud .fullscreen:focus-visible {
   outline-color: var(--creme);
 }
@@ -653,7 +673,7 @@ footer details p {
 .overlay .row {
   justify-content: center;
 }
-.overlay button:not(.main) {
+.overlay button:not(.main, .knob) {
   border: 2px solid currentcolor;
   border-radius: 0.5rem;
   background: none;
@@ -662,6 +682,44 @@ footer details p {
 }
 .overlay :focus-visible {
   outline-color: var(--senf-hell);
+}
+
+#pause:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* Knöpfe unter der Maus: umrandete füllen sich, gefüllte heben sich. */
+button,
+.skill label {
+  transition: translate 0.15s, background-color 0.15s, color 0.15s, box-shadow 0.15s;
+}
+@media (hover: hover) {
+  .main:hover:not(:active) {
+    background: #12798a;
+    translate: 0 -0.15rem;
+    box-shadow: 0 0.45rem 0 #063a42;
+  }
+  :is(.hud, .overlay) button:not(.main, .knob, :disabled):hover {
+    color: var(--pflaume);
+    background: var(--senf-hell);
+    border-color: var(--senf-hell);
+  }
+  #share:hover,
+  #online-dialog button:not(.main):hover {
+    color: #fff;
+    background: var(--petrol);
+    border-color: var(--petrol);
+  }
+  .skill label:not(:has(:checked)):hover {
+    background: #f6d98a;
+  }
+  .knob:hover {
+    color: var(--senf-hell);
+  }
+  .knob:hover::before {
+    scale: 1.12;
+  }
 }
 
 /* Touch-Steuerung */
@@ -786,6 +844,23 @@ footer details p {
   }
   .middle {
     font-size: 0.85rem;
+    line-height: 1.1;
+  }
+  /* Am Handy nur Zeichen statt Wörter */
+  .hud .word {
+    display: none;
+  }
+  #pause,
+  #quit,
+  .hud .fullscreen {
+    display: grid;
+    place-items: center;
+    min-inline-size: 44px;
+    padding: 0;
+  }
+  #pause svg,
+  #quit svg {
+    display: block;
   }
   /* Neben der großen Uhr ist kein Platz für den Kartennamen. */
   .hud[data-game="kettenknall"] .place {

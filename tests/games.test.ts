@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { H, IDLE, W, type Game, type Skill } from "../src/game";
 import { Finale, FINALE, SKIP_AFTER } from "../src/finale";
 import { GAMES, type GameId } from "../src/games";
-import { Kettenknall, MATCH, MAX_SHELLS } from "../src/games/kettenknall";
+import { EXTRAS as TANK_EXTRAS, Kettenknall, MAPS, MATCH, MAX_SHELLS, STAGES } from "../src/games/kettenknall";
 import { COLS, Maehdrama, makeGarden, ROWS } from "../src/games/maehdrama";
 import { BOTTOM, Mondmoebel } from "../src/games/mondmoebel";
 import { MAX_SHOTS, Mottenkugel } from "../src/games/mottenkugel";
@@ -314,9 +314,40 @@ describe("Querschläger", () => {
     for (let i = 0; i < 20; i++) slow.update([{ ...IDLE, x: 1 }, { ...IDLE, x: -1 }]);
     expect(slow.men[0].x - 50).toBeCloseTo((W - 50 - slow.men[1].x) / 2);
   });
+  it("fängt Kugeln im Heu, schickt sie durch Stollen, Geisterkugeln durch alles", () => {
+    const wall = { kind: "mauer" as const, x: 100, y: 110, w: 20, h: 20, vy: 0 };
+    const bullet = { x: 90, y: 120, vx: 2.6, vy: 0, owner: 0 as const, bounces: 0, max: 4, bomb: false, ghost: false, big: false };
+    const fly = (obstacles: Querschlaeger["obstacles"], extra = {}) => {
+      const game = new Querschlaeger(options(2));
+      Object.assign(game, { obstacles });
+      game.men[1].y = 40;
+      game.bullets = [{ ...bullet, ...extra }];
+      for (let i = 0; i < 20; i++) game.update([IDLE, IDLE]);
+      return game.bullets[0];
+    };
+    expect(fly([wall])!.vx).toBeLessThan(0);
+    expect(fly([{ ...wall, kind: "heu" }])).toBeUndefined();
+    expect(fly([wall], { ghost: true })!.x).toBeCloseTo(90 + 52);
+    const through = fly([{ ...wall, kind: "stollen" }, { ...wall, kind: "stollen", x: 200, y: 180 }])!;
+    expect(through.x).toBeGreaterThan(220);
+    expect(through.y).toBe(190);
+  });
+  it("trifft mit dicken Kugeln leichter, Geschrumpfte schwerer, der Wirbel tauscht die Plätze", () => {
+    const game = new Querschlaeger(options(2));
+    const [red, blue] = game.men;
+    const near = (big: boolean) => game["touches"]({ x: blue.x, y: blue.y + 12, vx: 0, vy: 0, owner: 0, bounces: 0, max: 4, bomb: false, ghost: false, big }, blue);
+    expect([near(false), near(true)]).toEqual([false, true]);
+    blue.small = true;
+    expect(near(true)).toBe(false);
+    game.obstacles = [];
+    Object.assign(red, { x: 160, y: 60 });
+    game.crate = { x: 160, y: 60, extra: "wirbel", life: 100 };
+    game.update([IDLE, IDLE]);
+    expect([red.x, red.y, blue.x, blue.y]).toEqual([W - 50, H / 2, 160, 60]);
+  });
   it("verteilt alle Extras", () => {
     const seen = new Set<string>();
-    for (let seed = 1; seed <= 8; seed++) {
+    for (let seed = 1; seed <= 12; seed++) {
       const game = new Querschlaeger(options(2, seed));
       playOut(game, 60 * 120, () => game.crate && seen.add(game.crate.extra));
     }
@@ -385,6 +416,101 @@ describe("Kettenknall", () => {
     playOut(game, 60 * 180, () => {
       for (const p of [...game.tanks, ...game.shells]) expect(game.wall(p.x, p.y)).toBe(false);
     });
+  });
+});
+
+describe("Kettenknall mit Extras", () => {
+  const FIRE = { ...IDLE, fire: true };
+  const load = (map: number) => {
+    const game = new Kettenknall(options(2));
+    game["map"] = -1;
+    game["enter"](map);
+    return game;
+  };
+  it("hat punktsymmetrische Karten, auf denen sich beide erreichen, ohne Ziegel zu zerschießen", () => {
+    MAPS.forEach(({ name, rows }, map) => {
+      expect(rows.map((r) => r.length), name).toEqual(Array(12).fill(16));
+      expect([...rows].reverse().map((r) => [...r].reverse().join("")), name).toEqual(rows);
+      const game = load(map);
+      const [red, blue] = game.tanks;
+      expect(game["blocked"](red.x, red.y), name).toBe(false);
+      expect(game["reachable"](red).has(Math.floor(blue.y / 20) * 16 + Math.floor(blue.x / 20)), name).toBe(true);
+    });
+  });
+  it("wechselt je Partie zweimal den Schauplatz und behält die Punkte", () => {
+    const game = new Kettenknall(options(2, 5));
+    game.score[0] = 3;
+    const names = [game.hud.middle];
+    for (let t = 0; t < MATCH && !game.result; t++) {
+      game.update([IDLE, IDLE]);
+      if (game.hud.middle !== names.at(-1)) names.push(game.hud.middle);
+    }
+    expect(names).toHaveLength(STAGES);
+    expect(game.score).toEqual([3, 0]);
+  });
+  it("zerschießt Ziegel, Wasser hält nur Panzer auf", () => {
+    const river = load(MAPS.findIndex((m) => m.rows.join("").includes("~")));
+    Object.assign(river.tanks[0], { x: 125, y: 90, cooldown: 0 });
+    river.update([FIRE, IDLE]);
+    for (let i = 0; i < 25; i++) river.update([IDLE, IDLE]);
+    expect(river.shells[0]!.x).toBeGreaterThan(180);
+    expect(river["blocked"](150, 90)).toBe(true);
+    const brick = load(3);
+    brick.grid[6]![4] = "x";
+    brick.grid[6]![3] = ".";
+    Object.assign(brick.tanks[0], { x: 50, y: 130, cooldown: 0 });
+    brick.update([FIRE, IDLE]);
+    for (let i = 0; i < 20; i++) brick.update([IDLE, IDLE]);
+    expect(brick.grid[6]![4]).toBe(".");
+    expect(brick.shells).toHaveLength(0);
+  });
+  it("wendet jedes Extra an", () => {
+    for (const extra of TANK_EXTRAS) {
+      const game = load(0);
+      const [red, blue] = game.tanks;
+      game.take(extra, 0, { x: 60, y: 60 });
+      if (extra === "schild") {
+        game["explode"](0, { vx: 0, vy: 0 });
+        expect(game.score).toEqual([0, 0]);
+        game["explode"](0, { vx: 0, vy: 0 });
+        expect(game.score).toEqual([0, 1]);
+      } else if (extra === "mine") {
+        Object.assign(red, { x: 60, y: 60 });
+        game.update([IDLE, IDLE]);
+        expect(game.score).toEqual([0, 0]);
+        Object.assign(red, { x: 42, y: 120 });
+        Object.assign(blue, { x: 60, y: 60 });
+        game.update([IDLE, IDLE]);
+        expect(game.score).toEqual([1, 0]);
+      } else if (extra === "turbo" || extra === "frost") {
+        const from = [red.x, blue.x];
+        for (let i = 0; i < 10; i++) game.update([{ ...IDLE, y: -1 }, { ...IDLE, y: -1 }]);
+        expect(red.x - from[0]!).toBeCloseTo(extra === "turbo" ? 18 : 10.5);
+        expect(from[1]! - blue.x).toBeCloseTo(extra === "turbo" ? 10.5 : 0);
+      } else {
+        for (let i = 0; i < 40; i++) game.update([IDLE, IDLE]);
+        game.update([FIRE, IDLE]);
+        expect(game.shells).toHaveLength(extra === "faecher" ? 3 : 1);
+        if (extra === "gummi") expect(game.shells[0]!.max).toBeGreaterThan(3);
+        if (extra === "rakete") expect(game.shells[0]!.life).toBeLessThan(Infinity);
+      }
+    }
+  });
+  it("stellt Kisten paarweise gespiegelt auf und lässt alle Extras vorkommen", () => {
+    const seen = new Set<string>();
+    for (let seed = 1; seed <= 6; seed++) {
+      const game = new Kettenknall(options(2, seed));
+      let before = 0;
+      playOut(game, MATCH * 3, () => {
+        const [a, b] = game.crates;
+        if (a && b && before === 0) {
+          seen.add(a.extra);
+          if (a.extra !== b.extra || a.x + b.x !== W || a.y + b.y !== H) expect.fail(JSON.stringify(game.crates));
+        }
+        before = game.crates.length;
+      });
+    }
+    expect([...seen].sort()).toEqual([...TANK_EXTRAS].sort());
   });
 });
 
