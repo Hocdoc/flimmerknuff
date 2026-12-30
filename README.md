@@ -9,6 +9,8 @@ Vier Telespiele im Stil der ersten Spielkonsolen, für eine oder zwei Personen, 
 | Kettenknall | Panzerduell zwischen Mauern, Granaten prallen ab | gegeneinander |
 | Mähdrama | Heckengarten mähen, Maulwürfen ausweichen | um die Wette |
 
+Spielen: <https://hocdoc.github.io/flimmerknuff/>
+
 Statische Seite aus TypeScript, HTML und CSS, ohne Framework und ohne Server.
 
 ```sh
@@ -31,3 +33,9 @@ allgemeine Spielideen des Genres. Bitte dabei bleiben: keine Namen, Figuren, Bil
 einbauen, auch nicht in Titel oder Beschreibung der Seite.
 
 Schriften: Bagel Fat One und Familjen Grotesk, beide unter der SIL Open Font License 1.1, mit der Seite ausgeliefert.
+
+Die Lizenztexte liegen in `public/schriften-lizenzen.txt`.
+
+## Veröffentlichen
+
+Jeder Push auf `main` testet, baut und veröffentlicht die Seite über GitHub Actions auf GitHub Pages.
