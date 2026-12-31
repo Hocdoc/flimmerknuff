@@ -30,7 +30,7 @@ pnpm install
 pnpm dev      # öffnen: die angezeigte Adresse
 pnpm test     # Spielregeln, Computerspieler gegeneinander
 pnpm build    # fertige Seite in dist/, läuft in jedem Verzeichnis eines Webservers
-pnpm test:browser   # prüft dist/ in Chrome: Knöpfe in vier Bildschirmgrößen, Betrieb ohne Internet
+pnpm test:browser   # prüft dist/ in Chrome: Knöpfe in fünf Bildschirmgrößen, Betrieb ohne Internet
 ```
 
 ## Aufbau

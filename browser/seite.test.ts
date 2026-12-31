@@ -20,7 +20,8 @@ afterAll(async () => {
 
 /** Knöpfe und Punkte, die aus dem Bild ragen oder verdeckt sind. */
 const troubles = (page: Page, longScores: boolean) =>
-  page.evaluate((long) => {
+  page.evaluate(async (long) => {
+    await document.fonts.ready;
     window.requestAnimationFrame = () => 0; // Spiel anhalten, damit die Punkte stehen bleiben
     if (long) for (const b of document.querySelectorAll(".hud .score b")) if (b.textContent) b.textContent = "9999";
     const tv = document.querySelector(".tv")!.getBoundingClientRect();
@@ -35,6 +36,7 @@ const troubles = (page: Page, longScores: boolean) =>
 
 describe.concurrent("Jedes Spiel startet, und alle Knöpfe sind erreichbar", () => {
   for (const [name, width, height, touch] of [
+    ["kleines Handy", 320, 568, true],
     ["Handy hochkant", 360, 740, true],
     ["Handy quer", 740, 360, true],
     ["schmales Fenster", 600, 800, false],

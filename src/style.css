@@ -844,6 +844,8 @@ button,
   .middle {
     font-size: 0.85rem;
     line-height: 1.1;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
   /* Am Handy nur Zeichen statt Wörter */
   .hud .word {
@@ -867,25 +869,33 @@ button,
   }
   .middle .clock {
     margin: 0;
+    white-space: nowrap;
   }
   .score .lives {
     font-size: 1rem;
   }
-  /* Zu zweit müssen zwei vierstellige Punktzahlen nebeneinander passen. */
-  [data-playing="2"] .hud .score {
+  /* Punkte über den Herzen, damit zwei vierstellige Zahlen und alle Knöpfe nebeneinander passen. */
+  [data-playing] .hud .score {
     flex-direction: column;
     gap: 0;
     padding: 0.1rem 0.3rem;
   }
-  [data-playing="2"] .hud {
+  [data-playing] .hud {
     gap: 0.25rem;
     padding-inline: 0.25rem;
   }
-  [data-playing="2"] .hud:not([data-game="querschlaeger"]) .score b {
+  [data-playing] .hud:not([data-game="querschlaeger"]) .score b {
     font-size: 1.5rem;
   }
-  [data-playing="2"] .hud .score.blue {
+  [data-playing] .hud .score.blue {
     flex-direction: column-reverse;
+  }
+}
+
+/* Sehr schmale Handys zu zweit: Die Knöpfe gehen vor. Der Wind der Knödelkanone muss sichtbar bleiben. */
+@media (max-width: 21.5rem) {
+  [data-playing="2"] .hud:not([data-game="knoedelkanone"]) .place {
+    display: none;
   }
 }
 
