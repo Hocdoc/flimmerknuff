@@ -5,6 +5,7 @@ import { H, IDLE, W, type Game, type PlayerIndex, type Skill } from "./game";
 import { Finale } from "./finale";
 import { GAMES, type GameId, type GameInfo } from "./games";
 import { english, t } from "./i18n";
+import { Daydreamer } from "./computer";
 import { clearInput, listenKeys, listenPad, readInput } from "./input";
 import { checksum, seeded } from "./lockstep";
 import { checkInvitation, invite, onlineReady, type OnlineEvents, type Session } from "./online";
@@ -40,6 +41,9 @@ const store = {
 type Mode = "demo" | "play" | "paused" | "over";
 let mode: Mode = "demo";
 let players: 1 | 2 = 1;
+/** Level, bei dem die Partie begonnen hat. Wer später einsteigt, spielt ohne Rekord. */
+let begin = 1;
+let dreamer: Daydreamer;
 /** Jedes Spiel hat eine eigene Adresse, etwa …/mottenkugel/. */
 const linked = GAMES.find((x) => x.id === location.pathname.split("/").at(-2));
 const root = new URL(linked ? "../" : "./", location.href);
@@ -118,13 +122,15 @@ function showRecords(): void {
   }
 }
 
-function play(count: 1 | 2, random: () => number = Math.random): void {
+function play(count: 1 | 2, random: () => number = Math.random, start = 1): void {
   players = count;
+  begin = start;
+  dreamer = new Daydreamer(skill, random);
   unlockSound();
   rewindTune();
   sampleUntil = 0;
   clearInput();
-  game = info.create({ players, skill, sound: playSound, random });
+  game = info.create({ players, skill, sound: playSound, random, start });
   if (mode === "demo") history.pushState({ playing: true }, "");
   mode = "play";
   ended = 0;
@@ -141,6 +147,24 @@ function play(count: 1 | 2, random: () => number = Math.random): void {
   pads.forEach((p, i) => (p.hidden = i >= padCount));
   scrollTo(0, 0);
   (document.activeElement as HTMLElement | null)?.blur();
+  // Beim ersten Mal erst die Steuerung zeigen; auf zwei Geräten läuft das Spiel sofort.
+  if (online || store.get(`gesehen.${info.id}`)) return;
+  store.set(`gesehen.${info.id}`, "ja");
+  mode = "paused";
+  showOverlay(info.name, "", t("Los geht’s", "Let’s go"));
+  overlay.classList.add("intro");
+}
+
+/** Steuerung des Spiels, im Pausenfenster und vor der ersten Partie. */
+function showHelp(): void {
+  const line = (name: string, text: string) => {
+    const p = document.createElement("p");
+    const b = document.createElement("b");
+    b.textContent = `${name}: `;
+    p.append(b, text);
+    return p;
+  };
+  $("#overlay-help").replaceChildren(line(t("Richtung", "Direction"), info.stick), ...(info.fire ? [line(t("Feuer", "Fire"), info.fire)] : []));
 }
 
 function leave(): void {
@@ -161,6 +185,13 @@ function leave(): void {
 
 function showOverlay(title: string, text: string, action: string, record = false): void {
   overlay.classList.toggle("new-record", record);
+  overlay.classList.remove("intro");
+  $("#overlay-help").hidden = mode !== "paused";
+  if (mode === "paused") showHelp();
+  // Weiter beim erreichten Level, wenn die Leben aus sind; wer alles geschafft hat, fängt von vorn an.
+  const reached = mode === "over" && !online && !info.duel && !game.hud.lives?.some((n) => n > 0) ? (game.reached ?? 1) : 1;
+  $("#onward").hidden = reached < 2;
+  $("#onward").textContent = t(`Weiter ab Level ${reached}`, `Continue from level ${reached}`);
   clearInput();
   $("#overlay-title").textContent = title;
   $("#overlay-text").textContent = text;
@@ -199,7 +230,8 @@ function startFinale(): void {
   if (result.record !== null) {
     const key = recordKey(info, players);
     const best = bestOf(info, players);
-    if (result.record > best) {
+    if (begin > 1) text += t(`. Ab Level ${begin}, ohne Rekord`, `. From level ${begin}, no high score`);
+    else if (result.record > best) {
       store.set(key, String(result.record));
       isRecord = true;
       text += t(". Neuer Rekord!", ". New high score!");
@@ -207,7 +239,8 @@ function startFinale(): void {
   }
   outcome = { text, isRecord };
   const [a, b] = game.hud.scores;
-  const lost = result.record !== null ? !isRecord : players === 1 && b !== null && b > a;
+  const further = begin > 1 && (game.reached ?? 1) > begin;
+  const lost = result.record !== null ? !isRecord && !further : players === 1 && b !== null && b > a;
   finale = new Finale(game, !lost, playSound, calm.matches);
 }
 
@@ -248,7 +281,8 @@ function step(): void {
   } else if (online) stepOnline(online);
   else if (mode === "play") {
     const alone = players === 1;
-    const second = alone ? (info.duel ? game.bot(1) : IDLE) : readInput(1, false);
+    const [red, blue] = game.hud.scores;
+    const second = alone ? (info.duel ? dreamer.filter(game.bot(1), (blue ?? 0) - red) : IDLE) : readInput(1, false);
     const first = readInput(0, alone);
     game.update([first, second]);
     if (game.result) wrapUp(first.fire || (!alone && second.fire));
@@ -505,6 +539,7 @@ $("#again").addEventListener("click", () => {
     if (mode === "over") $("#overlay-text").textContent = t("Warte auf das andere Gerät …", "Waiting for the other device …");
   } else play(players);
 });
+$("#onward").addEventListener("click", () => play(players, Math.random, game.reached));
 /** Der Browser geht erst nach dem Klick zurück; ein Doppelklick darf nicht die ganze Seite verlassen. */
 let leaving = false;
 for (const id of ["#leave", "#quit"])

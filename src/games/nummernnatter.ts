@@ -113,7 +113,16 @@ export class Nummernnatter implements Game {
   private backdrop = new Backdrop();
 
   constructor(private o: GameOptions) {
+    const { start = 1 } = o;
+    this.board = start - 2;
     this.startRound();
+    this.lap = start - 1;
+    if (start > 1) this.extraIn = 420;
+  }
+
+  /** Allein zählt jede Runde von 1 bis 9 als Level. */
+  get reached(): number {
+    return this.o.players === 1 ? this.lap + 1 : 1;
   }
 
   get hud(): Hud {

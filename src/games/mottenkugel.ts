@@ -156,7 +156,12 @@ export class Mottenkugel implements Game {
   constructor(private o: GameOptions) {
     this.lives = [START_LIVES, o.players === 2 ? START_LIVES : 0];
     this.players = o.players === 2 ? [W / 3, (W / 3) * 2].map(player) : [player(W / 2)];
+    this.level = o.start ?? 1;
     this.startLevel();
+  }
+
+  get reached(): number {
+    return this.level;
   }
 
   get hud(): Hud {

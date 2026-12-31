@@ -168,9 +168,13 @@ legend {
   margin-bottom: 0.6rem;
   font: 400 1.5rem/1.1 var(--dick);
 }
+/* Die Schrift der Module richtet sich nach der Breite des Regals. */
+.shelf {
+  container-type: inline-size;
+}
 #carts {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem 0.9rem;
 }
 .cart {
@@ -183,7 +187,8 @@ legend {
     repeating-linear-gradient(90deg, rgb(0 0 0 / 0.35) 0 0.25rem, transparent 0.25rem 0.6rem) 50% calc(100% - 0.4rem) / calc(100% - 2rem) 0.5rem no-repeat,
     var(--pflaume);
   border-radius: 0.5rem 0.5rem 0.2rem 0.2rem;
-  font: 400 clamp(0.98rem, 4.2vw, 1.3rem)/1.1 var(--dick);
+  font: 400 clamp(0.85rem, 4.7cqi, 1.3rem)/1.1 var(--dick);
+  hyphens: auto;
   cursor: pointer;
   transition: translate 0.15s, rotate 0.15s, background-color 0.15s, box-shadow 0.15s;
 }
@@ -733,6 +738,32 @@ footer details p {
   text-align: center;
   color: var(--creme);
   background: rgb(56 21 44 / 0.88);
+}
+.overlay {
+  align-content: safe center;
+  overflow: auto;
+}
+#overlay-text:empty {
+  display: none;
+}
+#overlay-help {
+  max-width: 34rem;
+  font-size: clamp(0.85rem, 3.4cqw, 1.15rem);
+  line-height: 1.35;
+  text-wrap: balance;
+}
+#overlay-help b {
+  color: var(--senf-hell);
+}
+/* Vor der ersten Partie nur die Steuerung und ein Knopf */
+.overlay.intro :is(#leave, .knob) {
+  display: none;
+}
+/* In der Pause bleibt auf kleinen Bildern nur Platz für die Knöpfe. */
+@container (max-width: 30rem) {
+  .overlay:not(.intro) #overlay-help {
+    display: none;
+  }
 }
 .overlay h2 {
   font-size: clamp(1.7rem, 7cqw, 3.5rem);

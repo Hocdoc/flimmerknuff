@@ -395,7 +395,12 @@ export class Schafskoepfe implements Game {
   private painted = 0;
 
   constructor(private o: GameOptions) {
+    this.level = (o.start ?? 1) - 1;
     this.startLevel();
+  }
+
+  get reached(): number {
+    return this.level + 1;
   }
 
   get hud(): Hud {

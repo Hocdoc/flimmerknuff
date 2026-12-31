@@ -160,7 +160,12 @@ export class Porzellanpanik implements Game {
 
   constructor(private o: GameOptions) {
     this.lives = [3, o.players === 2 ? 3 : 0];
+    this.level = o.start ?? 1;
     this.startLevel(0);
+  }
+
+  get reached(): number {
+    return this.level;
   }
 
   get hud(): Hud {

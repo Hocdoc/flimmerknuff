@@ -112,7 +112,12 @@ export class Weltraumschrott implements Game {
   constructor(private o: GameOptions) {
     this.lives = [3, o.players === 2 ? 3 : 0];
     this.ships = Array.from({ length: o.players }, (_, i) => this.ship(i));
+    this.level = (o.start ?? 1) - 1;
     this.startLevel();
+  }
+
+  get reached(): number {
+    return this.level;
   }
 
   get hud(): Hud {

@@ -485,7 +485,12 @@ export class Kaffeefahrt implements Game {
   constructor(private o: GameOptions) {
     const { buses } = LEVELS[o.skill];
     this.lives = [buses, o.players === 2 ? buses : 0];
+    this.level = (o.start ?? 1) - 1;
     this.start();
+  }
+
+  get reached(): number {
+    return this.level + 1;
   }
 
   get hud(): Hud {

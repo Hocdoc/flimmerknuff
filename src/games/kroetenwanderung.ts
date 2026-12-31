@@ -193,7 +193,12 @@ export class Kroetenwanderung implements Game {
 
   constructor(private o: GameOptions) {
     this.lives = [3, o.players === 2 ? 3 : 0];
+    this.level = o.start ?? 1;
     this.toads = Array.from({ length: o.players }, (_, i) => this.toad(i));
+  }
+
+  get reached(): number {
+    return this.level;
   }
 
   get hud(): Hud {

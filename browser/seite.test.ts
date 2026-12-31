@@ -107,3 +107,19 @@ it("zeigt die Startknöpfe am Computer ohne Scrollen und nach der Spielwahl übe
     await page.close();
   }
 });
+
+it("zeigt beim ersten Start die Steuerung und startet danach sofort; das Regal ragt nie hinaus", async () => {
+  const page = await browser.newPage({ viewport: { width: 740, height: 900 }, reducedMotion: "reduce", locale: "de-DE" });
+  await page.goto(`${site}schafskoepfe/`);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(740);
+  await page.click('[data-players="1"]');
+  expect(await page.isVisible("#overlay-help")).toBe(true);
+  expect(await page.isVisible("#onward")).toBe(false);
+  await page.click("#again");
+  expect(await page.isVisible(".overlay")).toBe(false);
+  await page.click("#quit");
+  await page.waitForFunction(() => !document.body.dataset.playing);
+  await page.click('[data-players="1"]');
+  expect(await page.isVisible(".overlay")).toBe(false);
+  await page.close();
+});

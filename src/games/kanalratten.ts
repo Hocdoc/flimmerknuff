@@ -274,7 +274,7 @@ export class Board {
     this.s = two ? 21 : 28;
     this.ox = two ? 6 + i * 161 : 62;
     this.oy = two ? 29 : 26;
-    this.begin(1);
+    this.begin(site.o.start ?? 1);
   }
 
   get canal(): Canal {
@@ -693,6 +693,10 @@ export class Kanalratten implements Game {
     this.boards = Array.from({ length: o.players }, (_, i) => new Board(i as PlayerIndex, site));
   }
 
+  get reached(): number {
+    return Math.max(...this.boards.map((b) => b.level));
+  }
+
   get hud(): Hud {
     const [a, b] = this.boards;
     const middle = b ? t(`Kanal ${a!.level} und ${b.level}`, `Canals ${a!.level} and ${b.level}`) : `${a!.level}: ${a!.canal.name}`;
@@ -715,7 +719,7 @@ export class Kanalratten implements Game {
     if (this.result) return;
     this.boards.forEach((b, i) => b.update(inputs[i as PlayerIndex]));
     if (this.boards.every((b) => b.phase === "out")) {
-      const level = Math.max(...this.boards.map((b) => b.level));
+      const level = this.reached;
       this.result = pointsResult(t("Land unter!", "All flooded!"), this.score, this.o.players, t(`bis Kanal ${level}`, `reached canal ${level}`));
     }
   }

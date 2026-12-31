@@ -26,6 +26,8 @@ export interface GameOptions {
   skill: Skill;
   sound: (name: SoundName) => void;
   random: () => number;
+  /** Level, bei dem ein Spiel auf Punkte beginnt, ab 1. */
+  start?: number;
 }
 
 export interface Hud {
@@ -54,6 +56,8 @@ export interface Game {
   bot(player: PlayerIndex): PlayerInput;
   readonly hud: Hud;
   readonly result: GameResult | null;
+  /** Erreichtes Level, ab 1; damit lässt sich dort weiterspielen. */
+  readonly reached?: number;
   /** Alle Zahlen, die den Verlauf bestimmen; auf zwei Geräten müssen sie gleich sein. */
   state?(): number[];
 }
