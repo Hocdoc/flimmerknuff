@@ -10,11 +10,11 @@ Sechzehn Telespiele im Stil der ersten Spielkonsolen, für eine oder zwei Person
 | Mähdrama | Heckengarten mähen, Maulwürfen ausweichen oder sie fangen | um die Wette |
 | Nummernnatter | Schlange frisst Nummern und wird länger | gegeneinander |
 | Rutschrüpel | Pinguine rempeln sich von der schmelzenden Eisscholle | gegeneinander |
-| Mondmöbel | Möbel mit wenig Sprit sanft auf dem Mond absetzen | um die Wette |
+| Mondmöbel | Möbel mit wenig Sprit sanft auf Mond und Planeten absetzen | um die Wette |
 | Krapfenkrach | Bäcker legen Krapfen, die Marmelade in Kreuzform verspritzen | gegeneinander |
 | Porzellanpanik | Mit Tablett und Flummi den Geschirrschrank abräumen | zusammen |
 | Knödelkanone | Burgen beschießen sich reihum über einen Berg hinweg | gegeneinander |
-| Rasenrowdys | Aufsitzmäher im Rennen auf fünf Strecken | gegeneinander |
+| Rasenrowdys | Aufsitzmäher im Rennen auf zehn Strecken | gegeneinander |
 | Flatterzank | Hühner flattern Krähen auf den Kopf und sammeln Eier | zusammen |
 | Krötenwanderung | Kröten über Straße und Bach in ihre Teiche bringen | um die Wette |
 | Dachschaden | Dächer hinaufklettern, Regentonnen überspringen, Loch flicken | um die Wette |

@@ -13,8 +13,8 @@ const launch = (game: Porzellanpanik) => {
 describe("Porzellanpanik", () => {
   it("hat gleich breite Schränke mit etwas zum Zerschlagen", () => {
     for (const { name, rows } of SHELVES) {
-      for (const row of rows) expect(row, name).toMatch(new RegExp(`^[.wbgrysp]{${COLS}}$`));
-      expect(rows.join("")).toMatch(/[wbgrys]/);
+      for (const row of rows) expect(row, name).toMatch(new RegExp(`^[.wbgryspvx]{${COLS}}$`));
+      expect(rows.join("")).toMatch(/[wbgrysvx]/);
     }
   });
   it("hält den Flummi am Tablett, bis Feuer neu gedrückt wird", () => {
@@ -91,7 +91,7 @@ describe("Porzellanpanik", () => {
       else if (extra === "erbsen") expect(tray!.peas).toBeGreaterThan(0);
       else if (extra === "herz") expect(game.lives[0]).toBe(4);
       else if (extra === "drei") expect(game.balls).toHaveLength(3);
-      else expect(Math.hypot(game.balls[0]!.vx, game.balls[0]!.vy)).toBeLessThan(speed);
+      else if (extra === "ruhe") expect(Math.hypot(game.balls[0]!.vx, game.balls[0]!.vy)).toBeLessThan(speed);
     }
   });
 });

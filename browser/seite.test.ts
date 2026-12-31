@@ -91,3 +91,19 @@ it("läuft ohne Internet weiter, auch auf Spielseiten, die noch nie offen waren"
   }
   await context.close();
 });
+
+it("zeigt die Startknöpfe am Computer ohne Scrollen und nach der Spielwahl überall", async () => {
+  for (const [width, height] of [[1366, 768], [740, 900], [360, 740], [320, 568]] as const) {
+    const page = await browser.newPage({ viewport: { width, height }, reducedMotion: "reduce" });
+    await page.goto(site);
+    if (width < 700) await page.click(".cart.weltraumschrott");
+    const hidden = await page.evaluate(() =>
+      [...document.querySelectorAll("[data-players]")].filter((el) => {
+        const r = el.getBoundingClientRect();
+        return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest("[data-players]") !== el || r.bottom > innerHeight;
+      }).length,
+    );
+    expect(hidden, `${width} x ${height}`).toBe(0);
+    await page.close();
+  }
+});

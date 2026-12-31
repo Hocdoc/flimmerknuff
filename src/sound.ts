@@ -2,7 +2,7 @@ import type { GameId } from "./games";
 import { SONGS, Tune } from "./music";
 
 /** Alle Geräusche entstehen im Browser, es gibt keine Audiodateien. */
-export type SoundName = "shoot" | "bounce" | "hit" | "boom" | "tick" | "mow" | "pick" | "water" | "turn" | "slide" | "splash" | "burn" | "whistle" | "moo" | "firework" | "plop" | "splat" | "clink" | "shatter" | "clang" | "flap" | "croak" | "zap" | "triumph" | "defeat" | "win" | "lose" | MothSound;
+export type SoundName = "shoot" | "bounce" | "hit" | "boom" | "tick" | "mow" | "pick" | "water" | "turn" | "slide" | "splash" | "burn" | "whistle" | "moo" | "firework" | "plop" | "splat" | "clink" | "shatter" | "clang" | "flap" | "croak" | "zap" | "triumph" | "defeat" | "win" | "lose" | "power" | "coin" | "warn" | "level" | "freeze" | "crunch" | MothSound;
 /** Klänge von Mottenkugel. */
 type MothSound = "throw" | "moth" | "wool" | "puff" | "lamp" | "dusted" | "life" | "march1" | "march2" | "march3" | "march4";
 
@@ -53,6 +53,18 @@ export function unlockSound(): void {
     gain.gain.value = VOLUME;
     mixer = audio.createDynamicsCompressor();
     gain.connect(mixer).connect(audio.destination);
+    // Leises Echo, damit die Effekte nach einem Raum klingen
+    const echo = audio.createDelay(0.5);
+    echo.delayTime.value = 0.11;
+    const damp = audio.createBiquadFilter();
+    damp.type = "lowpass";
+    damp.frequency.value = 2200;
+    const back = audio.createGain();
+    back.gain.value = 0.28;
+    const wet = audio.createGain();
+    wet.gain.value = 0.2;
+    gain.connect(echo).connect(damp).connect(wet).connect(mixer);
+    damp.connect(back).connect(echo);
     output = gain;
   }
   if (audio.state !== "running") void audio.resume();
@@ -66,7 +78,9 @@ function tone(type: OscillatorType, from: number, to: number, seconds: number, v
   osc.type = type;
   osc.frequency.setValueAtTime(from, t);
   osc.frequency.exponentialRampToValueAtTime(to, t + seconds);
-  gain.gain.setValueAtTime(volume, t);
+  // Kurz einblenden, sonst knackt es
+  gain.gain.setValueAtTime(0, t);
+  gain.gain.linearRampToValueAtTime(volume, t + 0.003);
   gain.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
   osc.connect(gain).connect(output);
   osc.start(t);
@@ -109,10 +123,29 @@ function march(f: number): void {
 }
 
 const SOUNDS: Record<SoundName, () => void> = {
-  shoot: () => tone("square", 620, 180, 0.12, 0.06),
-  bounce: () => tone("triangle", 900, 1500, 0.07, 0.12),
-  hit: () => tone("sawtooth", 300, 70, 0.18, 0.08),
-  boom: () => noise(2400, 0.5, 0.25),
+  shoot: () => {
+    const v = vary(0.06);
+    tone("square", 640 * v, 170, 0.12, 0.05);
+    tone("triangle", 320 * v, 70, 0.1, 0.12);
+    filteredNoise("highpass", 2500, 1200, 0.05, 0.07);
+  },
+  bounce: () => {
+    const v = vary(0.1);
+    tone("triangle", 900 * v, 1500 * v, 0.07, 0.11);
+    tone("sine", 2700 * v, 2600 * v, 0.05, 0.03);
+  },
+  hit: () => {
+    const v = vary(0.08);
+    tone("sawtooth", 300 * v, 70, 0.18, 0.07);
+    tone("sine", 170 * v, 50, 0.16, 0.16);
+    filteredNoise("lowpass", 2000, 300, 0.07, 0.12);
+  },
+  boom: () => {
+    const v = vary(0.12);
+    noise(2600 * v, 0.55, 0.22);
+    tone("sine", 130 * v, 32, 0.45, 0.24);
+    for (let i = 0; i < 3; i++) filteredNoise("bandpass", 1100 * v, 400, 0.06, 0.07, 0.14 + i * 0.09);
+  },
   tick: () => tone("triangle", 110, 80, 0.07, 0.16),
   mow: () => tone("square", 150, 120, 0.03, 0.025),
   pick: () => {
@@ -238,6 +271,35 @@ const SOUNDS: Record<SoundName, () => void> = {
   march2: () => march(87),
   march3: () => march(78),
   march4: () => march(73),
+  // Extra aufgesammelt
+  power: () => [392, 523, 659, 784, 1047].forEach((f, i) => {
+    tone("square", f, f * 1.02, 0.09, 0.035, i * 0.045);
+    tone("triangle", f * 2, f * 2, 0.12, 0.035, i * 0.045);
+  }),
+  // Kleine Punkte, Münzen, Kerne
+  coin: () => {
+    const v = vary(0.02);
+    tone("square", 988 * v, 988 * v, 0.06, 0.035);
+    tone("square", 1319 * v, 1319 * v, 0.2, 0.035, 0.06);
+  },
+  // Gleich wird es gefährlich
+  warn: () => [0, 0.16].forEach((at) => tone("square", 740, 700, 0.1, 0.045, at)),
+  // Nächstes Level
+  level: () => [[523, 0], [659, 0.09], [784, 0.18], [659, 0.27], [1047, 0.36]].forEach(([f, at]) => {
+    tone("square", f!, f!, 0.13, 0.035, at);
+    tone("triangle", f! / 2, f! / 2, 0.16, 0.09, at);
+  }),
+  // Alles erstarrt
+  freeze: () => {
+    [2093, 1760, 1568, 1319].forEach((f, i) => tone("sine", f, f * 0.98, 0.3, 0.04, i * 0.05));
+    filteredNoise("highpass", 6000, 3000, 0.3, 0.05);
+  },
+  // Holz, Ziegel, Knochenhartes zerbricht
+  crunch: () => {
+    const v = vary(0.15);
+    for (let i = 0; i < 4; i++) filteredNoise("bandpass", (1500 - i * 250) * v, 300, 0.05, 0.16, i * 0.035);
+    tone("triangle", 180 * v, 60, 0.12, 0.12);
+  },
   win: () => [523, 659, 784, 1047].forEach((f, i) => tone("square", f, f, 0.14, 0.05, i * 0.11)),
   lose: () => [392, 330, 262, 196].forEach((f, i) => tone("triangle", f, f, 0.2, 0.14, i * 0.15)),
 };

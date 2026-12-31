@@ -19,21 +19,26 @@ const BOT_GREED = [0.3, 0.55, 0.8] as const;
 /** So viele Schauplätze sieht man je Partie. */
 export const STAGES = 3;
 /** Extras aus der Kiste: Schild fängt einen Treffer ab, Turbo macht schnell, Fächer schießt dreifach, Gummi prallt öfter ab,
- * Raketen lenken zum Gegner, eine Mine bleibt liegen, wo die Kiste war, Frost hält den Gegner fest. */
-export const EXTRAS = ["schild", "turbo", "faecher", "gummi", "rakete", "mine", "frost"] as const;
+ * Raketen lenken zum Gegner, eine Mine bleibt liegen, wo die Kiste war, Frost hält den Gegner fest.
+ * Abrissgranaten schlagen Löcher in Mauern, der Wirrwarr verdreht dem Gegner die Lenkung. */
+export const EXTRAS = ["schild", "turbo", "faecher", "gummi", "rakete", "mine", "frost", "abriss", "wirr"] as const;
 type Extra = (typeof EXTRAS)[number];
 const SPECIAL_SHOTS = 3;
 const TURBO_TIME = 600;
 const FROST_TIME = 130;
+const DIZZY_TIME = 240;
+/** So weit reicht die Druckwelle eines Pulverfasses. */
+const BLAST = 36;
 const CRATE_LIFE = 780;
 /** Lenkraketen kreisen sonst ewig. */
 const ROCKET_LIFE = 280;
-const NOTHING = { shield: false, turbo: 0, fan: 0, rubber: 0, rocket: 0, frost: 0 };
+const NOTHING = { shield: false, turbo: 0, fan: 0, rubber: 0, rocket: 0, frost: 0, breaker: 0, dizzy: 0 };
 
 const HOF = ["################", "#..............#", "#..............#", "#...##....##...#", "#...#......#...#", "#......##......#"];
 const GASSEN = ["################", "#......##......#", "#......##......#", "#..#........#..#", "#..#..####..#..#", "#..#........#..#"];
 const WINKEL = ["################", "#....#.........#", "#....#....##...#", "#..........#...#", "#..###.....#...#", "#......##......#"];
-/** Zeichen: # Mauer, x Ziegel (zerbricht beim ersten Treffer), ~ Wasser (nur Granaten kommen darüber), b Busch (verdeckt Panzer). */
+/** Zeichen: # Mauer, x Ziegel (zerbricht beim ersten Treffer), ~ Wasser (nur Granaten kommen darüber), b Busch (verdeckt Panzer),
+ * m Morast (bremst), e Eis (rutschig), f Pulverfass (explodiert beim ersten Treffer). */
 const FLUSS = ["################", "#......~~......#", "#..#...~~...#..#", "#..#........#..#", "#......~~......#", "#...x..~~..x...#"];
 const ZIEGELEI = ["################", "#..x...xx...x..#", "#..x.#....#.x..#", "#....#.xx.#....#", "#.xx...##...xx.#", "#...x..xx..x...#"];
 const HEIDE = ["################", "#....bb..bb....#", "#..#.bb..bb.#..#", "#..#........#..#", "#....##bb##....#", "#......bb......#"];
@@ -41,19 +46,40 @@ const SEE = ["################", "#..............#", "#..~~~....~~~..#", "#..~..
 const KASERNE = ["################", "#...#......#...#", "#...#.####.#...#", "#..............#", "#.##.x.bb.x.##.#", "#....x....x....#"];
 const SCHLEUSE = ["################", "#.....#..#.....#", "#.~~..x..x..~~.#", "#.~~..#..#..~~.#", "#.....#~~#.....#", "#..#........#..#"];
 const KREISEL = ["################", "#..............#", "#..##.xxxx.##..#", "#..#........#..#", "#..x..#bb#..x..#", "#.....#bb#.....#"];
+const EISBAHN = ["################", "#..............#", "#..#.eeeeee.#..#", "#....eeeeee....#", "#..x.ee##ee.x..#", "#....e#..#e....#"];
+const HAFEN = ["################", "#..~~......~~..#", "#..~~.#..#.~~..#", "#.....#ee#.....#", "#..#..eeee..#..#", "#..#..eeee..#..#"];
+const MOOR = ["################", "#....mm..mm....#", "#..#.mm..mm.#..#", "#..#........#..#", "#..mm.bbbb.mm..#", "#..mm.#bb#.mm..#"];
+const LAGER = ["################", "#...f......f...#", "#..##..xx..##..#", "#......ff......#", "#..f........f..#", "#..x..#..#..x..#"];
+const FORT = ["################", "#..............#", "#..###x..x###..#", "#..#........#..#", "#..x..~~~~..x..#", "#.....~ff~.....#"];
+const WACHE = ["################", "#..b...##...b..#", "#..#........#..#", "#..#.mm..mm.#..#", "#....x#..#x....#", "#..b...ff...b..#"];
+/** Farben je Landschaft: Boden, Flecken, Glanz, Schatten, Mauerfugen, Steine, Steinkante. */
+const LOOKS = {
+  gras: ["#a9c9ad", "#98bb9d", "#bbd8bd", "#7fa386", "#7c4a5c", "#a06a78", "#bd8792"],
+  schnee: ["#dde7ee", "#c9d7e2", "#f8fcff", "#a3b7c8", "#5a6a86", "#8497b2", "#eef5fb"],
+  sand: ["#e3c48a", "#d4b276", "#f0d7a4", "#b8945a", "#8a5a34", "#b98452", "#d6a570"],
+  nacht: ["#77809e", "#69718f", "#8890ae", "#505873", "#3f3357", "#65557f", "#8372a0"],
+  moor: ["#b3b87c", "#a0a668", "#c5ca90", "#7d844c", "#5f5240", "#8c7b60", "#a8967a"],
+} as const;
+type Look = keyof typeof LOOKS;
 /** Untere Hälfte = obere um 180 Grad gedreht, damit beide Seiten gleich gute Karten haben. */
 const turn = (top: string[]) => [...top, ...[...top].reverse().map((r) => [...r].reverse().join(""))];
-export const MAPS = [
+export const MAPS: { name: string; rows: string[]; look?: Look }[] = [
   { name: t("Hof", "Yard"), rows: turn(HOF) },
-  { name: t("Gassen", "Alleys"), rows: turn(GASSEN) },
+  { name: t("Gassen", "Alleys"), rows: turn(GASSEN), look: "nacht" },
   { name: t("Winkel", "Corners"), rows: turn(WINKEL) },
   { name: t("Fluss", "River"), rows: turn(FLUSS) },
-  { name: t("Ziegelei", "Brickworks"), rows: turn(ZIEGELEI) },
-  { name: t("Heide", "Heath"), rows: turn(HEIDE) },
+  { name: t("Ziegelei", "Brickworks"), rows: turn(ZIEGELEI), look: "sand" },
+  { name: t("Heide", "Heath"), rows: turn(HEIDE), look: "moor" },
   { name: t("Seenplatte", "Lakes"), rows: turn(SEE) },
-  { name: t("Kaserne", "Barracks"), rows: turn(KASERNE) },
+  { name: t("Kaserne", "Barracks"), rows: turn(KASERNE), look: "sand" },
   { name: t("Schleuse", "Lock"), rows: turn(SCHLEUSE) },
-  { name: t("Kreisel", "Roundabout"), rows: turn(KREISEL) },
+  { name: t("Kreisel", "Roundabout"), rows: turn(KREISEL), look: "nacht" },
+  { name: t("Eisbahn", "Ice Rink"), rows: turn(EISBAHN), look: "schnee" },
+  { name: t("Winterhafen", "Winter Harbor"), rows: turn(HAFEN), look: "schnee" },
+  { name: t("Moor", "Bog"), rows: turn(MOOR), look: "moor" },
+  { name: t("Pulverlager", "Powder Depot"), rows: turn(LAGER), look: "sand" },
+  { name: t("Wüstenfort", "Desert Fort"), rows: turn(FORT), look: "sand" },
+  { name: t("Nachtwache", "Night Watch"), rows: turn(WACHE), look: "nacht" },
 ];
 
 const TANK_ROWS = [
@@ -84,11 +110,13 @@ const ICONS: Record<Extra, Sprite> = {
   gummi: new Sprite(["....g....", "...ggg...", "..gg.gg..", ".gg...gg.", "gg.....gg", "g.......g", "kkkkkkkkk"], { g: "#2f8f5a", k: "#2a1420" }),
   rakete: new Sprite(["......rrr", ".....rrrr", "...kkkrr.", "..kkkkk..", "y.kkkk...", "yykkk....", ".yy......"], { r: "#d4301c", k: "#5d6a80", y: "#ff8a3c" }),
   mine: new Sprite(["....r....", ".k.kkk.k.", "..kkkkk..", ".kkwkkkk.", "..kkkkk..", ".k.kkk.k.", "....k...."], { r: "#ff3b1f", k: "#2a2433", w: "#b4b1bd" }),
+  abriss: new Sprite(["......k..", ".....k...", "....k....", "..kkk....", ".kkwkk...", ".kwkkk.g.", ".kkkkkgg.", "..kkk.ggg"], { k: "#2a2433", w: "#b4b1bd", g: "#a06a78" }),
+  wirr: new Sprite(["..ppppp..", ".p.....p.", "p..ppp..p", "p.p...p.p", "p.p.p.p.p", "p.p..pp.p", "p..p....p", ".p..pppp."], { p: "#8a2be2" }),
   frost: new Sprite(["....b....", ".b..b..b.", "..b.b.b..", "bbbbbbbbb", "..b.b.b..", ".b..b..b.", "....b...."], { b: "#3f9fd0" }),
 };
 
-interface Tank { x: number; y: number; a: number; cooldown: number; spin: number; safe: number; push: [number, number]; shield: boolean; turbo: number; fan: number; rubber: number; rocket: number; frost: number }
-export interface Shell { x: number; y: number; vx: number; vy: number; owner: PlayerIndex; bounces: number; max: number; life: number }
+interface Tank { x: number; y: number; a: number; cooldown: number; spin: number; safe: number; push: [number, number]; shield: boolean; turbo: number; fan: number; rubber: number; rocket: number; frost: number; breaker: number; dizzy: number; drift: [number, number] }
+export interface Shell { x: number; y: number; vx: number; vy: number; owner: PlayerIndex; bounces: number; max: number; life: number; breaker: boolean }
 
 export class Kettenknall implements Game {
   result: GameResult | null = null;
@@ -107,6 +135,8 @@ export class Kettenknall implements Game {
   private fx = new Particles();
   private walls = new Backdrop();
   private bushes = new Backdrop();
+  /** Kettenspuren und Krater, nur Zierde. */
+  private marks: { x: number; y: number; size: number }[] = [];
   private brain = [0, 1].map(() => ({ wait: 50, misses: 0, seen: null as Extra | null, greedy: false }));
 
   constructor(private o: GameOptions) {
@@ -122,6 +152,7 @@ export class Kettenknall implements Game {
     this.shells = [];
     this.mines = [];
     this.crates = [];
+    this.marks = [];
     this.nextCrate = 200;
   }
 
@@ -131,18 +162,18 @@ export class Kettenknall implements Game {
   }
 
   private spawn(i: PlayerIndex): Tank {
-    return { x: i ? W - 42 : 42, y: H / 2, a: i ? Math.PI : 0, cooldown: 30, spin: 0, safe: 0, push: [0, 0], ...NOTHING };
+    return { x: i ? W - 42 : 42, y: H / 2, a: i ? Math.PI : 0, cooldown: 30, spin: 0, safe: 0, push: [0, 0], drift: [0, 0], ...NOTHING };
   }
 
   wall(x: number, y: number): boolean {
-    return "#x".includes(this.tile(x, y));
+    return "#xf".includes(this.tile(x, y));
   }
   private tile(x: number, y: number): string {
     return this.grid[Math.floor(y / CELL)]?.[Math.floor(x / CELL)] ?? "#";
   }
-  /** Für Panzer kein Durchkommen: Mauern, Ziegel und Wasser. */
+  /** Für Panzer kein Durchkommen: Mauern, Ziegel, Fässer und Wasser. */
   private closed(x: number, y: number): boolean {
-    return "#x~".includes(this.tile(x, y));
+    return "#x~f".includes(this.tile(x, y));
   }
 
   private blocked(x: number, y: number): boolean {
@@ -160,6 +191,7 @@ export class Kettenknall implements Game {
         const power = this.freeze / FREEZE;
         t.a += t.spin * power;
         this.move(t, i as PlayerIndex, t.push[0] * power, t.push[1] * power);
+        if (this.freeze % 4 === 0) this.fx.puff(t.x, t.y, this.freeze % 8 ? "#5b4a50" : "#8a8794", 4, 0.2, -0.7, 26);
       });
       if (--this.freeze === 0) for (const t of this.tanks) t.spin = 0;
       return;
@@ -167,7 +199,7 @@ export class Kettenknall implements Game {
     if (--this.left <= 0) return this.end();
     if (this.left % (MATCH / STAGES) === 0) {
       this.enter();
-      this.o.sound("whistle");
+      this.o.sound("level");
     }
     this.updateCrates();
     for (const m of this.mines) {
@@ -208,7 +240,7 @@ export class Kettenknall implements Game {
   }
   private open(cell: number): boolean {
     const cols = W / CELL;
-    return ".b".includes(this.grid[Math.floor(cell / cols)]?.[cell % cols] ?? "#");
+    return ".bme".includes(this.grid[Math.floor(cell / cols)]?.[cell % cols] ?? "#");
   }
 
   private updateCrates(): void {
@@ -237,9 +269,11 @@ export class Kettenknall implements Game {
     else if (extra === "gummi") t.rubber = SPECIAL_SHOTS;
     else if (extra === "rakete") t.rocket = SPECIAL_SHOTS;
     else if (extra === "mine") this.mines.push({ x: at.x, y: at.y, owner: i });
+    else if (extra === "abriss") t.breaker = SPECIAL_SHOTS;
+    else if (extra === "wirr") this.tanks[1 - i]!.dizzy = DIZZY_TIME;
     else this.tanks[1 - i]!.frost = FROST_TIME;
     this.fx.burst(at.x, at.y, ["#ffe27a", "#ffffff"], 14, 1.6);
-    this.o.sound("pick");
+    this.o.sound(extra === "frost" ? "freeze" : extra === "wirr" ? "zap" : "power");
   }
 
   private end(): void {
@@ -247,8 +281,9 @@ export class Kettenknall implements Game {
     this.result = duelResult(this.score, this.o.players);
   }
 
-  private control(t: Tank, i: PlayerIndex, input: PlayerInput): void {
+  private control(t: Tank, i: PlayerIndex, given: PlayerInput): void {
     let drive = 0;
+    const input = t.dizzy > 0 ? { ...given, x: -given.x, y: -given.y } : given;
     if (input.analog) {
       // Stick: Panzer dreht sich in Stickrichtung; wenig Ausschlag dreht nur.
       const power = Math.hypot(input.x, input.y);
@@ -261,8 +296,23 @@ export class Kettenknall implements Game {
       t.a += input.x * 0.055;
       drive = input.y < 0 ? 1 : input.y > 0 ? -0.6 : 0;
     }
-    const speed = t.frost > 0 ? 0 : t.turbo > 0 ? 1.8 : 1.05;
-    this.move(t, i, Math.cos(t.a) * drive * speed, Math.sin(t.a) * drive * speed);
+    const ground = this.tile(t.x, t.y);
+    const speed = (t.frost > 0 ? 0 : t.turbo > 0 ? 1.8 : 1.05) * (ground === "m" ? 0.55 : 1);
+    // Auf Eis gewöhnt sich der Panzer nur langsam an eine neue Richtung.
+    const grip = ground === "e" ? 0.045 : 1;
+    const want = [Math.cos(t.a) * drive * speed, Math.sin(t.a) * drive * speed] as const;
+    t.drift = [t.drift[0] + (want[0] - t.drift[0]) * grip, t.drift[1] + (want[1] - t.drift[1]) * grip];
+    const from = [t.x, t.y] as const;
+    this.move(t, i, ...t.drift);
+    if (t.x === from[0]) t.drift[0] = 0;
+    if (t.y === from[1]) t.drift[1] = 0;
+    if (drive && this.tick % 5 === i) {
+      for (const s of [-5, 5]) this.marks.push({ x: t.x - Math.sin(t.a) * s, y: t.y + Math.cos(t.a) * s, size: 2 });
+      if (this.marks.length > 260) this.marks.splice(0, 2);
+      if (ground === "m") this.fx.puff(t.x - Math.cos(t.a) * 8, t.y - Math.sin(t.a) * 8, "#6b5330", 3, 0, -0.4, 12);
+      else if (this.tick % 15 === i) this.fx.puff(t.x - Math.cos(t.a) * 9, t.y - Math.sin(t.a) * 9, "#f0ead8", 2, -Math.cos(t.a) * 0.4, -0.3, 14);
+    }
+    if (t.dizzy > 0) t.dizzy--;
     if (t.turbo > 0) t.turbo--;
     if (t.frost > 0) t.frost--;
     if (t.safe > 0) t.safe--;
@@ -272,6 +322,8 @@ export class Kettenknall implements Game {
       if (t.fan > 0) t.fan--;
       if (t.rubber > 0) t.rubber--;
       if (t.rocket > 0) t.rocket--;
+      if (t.breaker > 0) t.breaker--;
+      for (let n = 0; n < 5; n++) this.fx.puff(t.x + Math.cos(t.a) * 11, t.y + Math.sin(t.a) * 11, n % 2 ? "#ffe27a" : "#f7ecd9", 3, Math.cos(t.a) * (0.5 + n * 0.25), Math.sin(t.a) * (0.5 + n * 0.25) - 0.1 * n, 8 + n * 2);
       t.cooldown = 32;
       this.o.sound("shoot");
     }
@@ -286,7 +338,7 @@ export class Kettenknall implements Game {
 
   private aimShell(t: Tank, owner: PlayerIndex, turn = 0): Shell {
     // Start in der Panzermitte: das Rohr kann so nie durch eine Mauer schießen.
-    return { x: t.x, y: t.y, vx: Math.cos(t.a + turn) * SHELL_SPEED, vy: Math.sin(t.a + turn) * SHELL_SPEED, owner, bounces: 0, max: t.rubber > 0 ? BOUNCES * 3 : BOUNCES, life: t.rocket > 0 ? ROCKET_LIFE : Infinity };
+    return { x: t.x, y: t.y, vx: Math.cos(t.a + turn) * SHELL_SPEED, vy: Math.sin(t.a + turn) * SHELL_SPEED, owner, bounces: 0, max: t.rubber > 0 ? BOUNCES * 3 : BOUNCES, life: t.rocket > 0 ? ROCKET_LIFE : Infinity, breaker: t.breaker > 0 };
   }
 
   /** false = verschwunden. real=false simuliert nur (Computerspieler). */
@@ -317,17 +369,53 @@ export class Kettenknall implements Game {
     return s.bounces <= s.max;
   }
 
-  /** Ein Ziegel zerbricht und schluckt die Granate. */
+  /** Ziegel und Fässer gehen beim Treffer kaputt und schlucken die Granate, bei Abrissgranaten auch Mauern im Feld. */
   private crumble(s: Shell, real: boolean): boolean {
-    if (this.tile(s.x, s.y) !== "x") return false;
-    if (real) {
-      const x = Math.floor(s.x / CELL);
-      const y = Math.floor(s.y / CELL);
-      this.grid[y]![x] = ".";
-      this.fx.burst((x + 0.5) * CELL, (y + 0.5) * CELL, ["#d98a52", "#a8562a", "#f0b98a"], 20, 1.8);
-      this.o.sound("hit");
+    const x = Math.floor(s.x / CELL);
+    const y = Math.floor(s.y / CELL);
+    const tile = this.tile(s.x, s.y);
+    const breaks = tile === "#" && s.breaker && x > 0 && x < W / CELL - 1 && y > 0 && y < H / CELL - 1;
+    if (tile !== "x" && tile !== "f" && !breaks) return false;
+    if (!real) return true;
+    if (tile === "f") this.blast(x, y);
+    else {
+      this.clear(x, y);
+      this.o.sound("crunch");
     }
     return true;
+  }
+
+  private clear(x: number, y: number): void {
+    const colors = this.grid[y]![x] === "#" ? MAPS[this.map]!.look ?? "gras" : null;
+    this.grid[y]![x] = ".";
+    this.fx.burst((x + 0.5) * CELL, (y + 0.5) * CELL, colors ? LOOKS[colors].slice(4) : ["#d98a52", "#a8562a", "#f0b98a"], 20, 1.8, 0.05);
+  }
+
+  /** Pulverfass: zündet Fässer daneben, reißt Ziegel ein und erwischt jeden Panzer in der Nähe. */
+  private blast(x: number, y: number): void {
+    const queue = [[x, y] as const];
+    const hit = new Set<PlayerIndex>();
+    this.grid[y]![x] = ".";
+    for (const [bx, by] of queue) {
+      const at = { x: (bx + 0.5) * CELL, y: (by + 0.5) * CELL };
+      this.marks.push({ ...at, size: 16 });
+      this.fx.burst(at.x, at.y, ["#ffe27a", "#ff8a3c", "#d4301c", "#5b4a50"], 40, 3.6);
+      for (let ny = by - 1; ny <= by + 1; ny++)
+        for (let nx = bx - 1; nx <= bx + 1; nx++) {
+          const tile = this.grid[ny]?.[nx];
+          if (tile === "x") this.clear(nx, ny);
+          if (tile !== "f") continue;
+          this.grid[ny]![nx] = ".";
+          queue.push([nx, ny]);
+        }
+      this.tanks.forEach((t, i) => t.safe === 0 && Math.hypot(t.x - at.x, t.y - at.y) < BLAST && hit.add(i as PlayerIndex));
+    }
+    this.o.sound("boom");
+    for (const i of hit) {
+      const t = this.tanks[i];
+      const a = Math.atan2(t.y - (y + 0.5) * CELL, t.x - (x + 0.5) * CELL);
+      this.explode(i, { vx: Math.cos(a) * SHELL_SPEED, vy: Math.sin(a) * SHELL_SPEED });
+    }
   }
 
   /** Eigene Granaten sind harmlos, auch nach dem Abprallen. */
@@ -346,6 +434,8 @@ export class Kettenknall implements Game {
       return this.o.sound("clink");
     }
     this.score[(1 - i) as PlayerIndex]++;
+    this.fx.points(this.tanks[1 - i]!.x, this.tanks[1 - i]!.y - 12, 1);
+    this.marks.push({ x: t.x, y: t.y, size: 11 });
     t.spin = 0.4;
     // Der Treffer schleudert den Panzer weg, danach geht es an Ort und Stelle weiter.
     t.push = [s.vx * 0.6, s.vy * 0.6];
@@ -367,12 +457,13 @@ export class Kettenknall implements Game {
     mind.wait--;
     if (mind.wait <= 0 && me.cooldown === 0) {
       const s = this.aimShell(me, player);
-      for (let t = 0; t < 130 && this.step(s); t++) {
-        const hit = this.victim(s);
-        if (hit === null) continue;
-        out.fire = true;
-        break;
-      }
+      for (let t = 0; t < 130 && !out.fire && this.step(s); t++) out.fire = this.victim(s) !== null;
+      // Auch ein Pulverfass neben dem Gegner taugt als Ziel, solange er selbst weit genug weg ist.
+      const keg = { x: (Math.floor(s.x / CELL) + 0.5) * CELL, y: (Math.floor(s.y / CELL) + 0.5) * CELL };
+      const far = (t: Tank) => Math.hypot(t.x - keg.x, t.y - keg.y) > BLAST;
+      if (this.tile(s.x, s.y) === "f" && far(me) && !far(foe)) out.fire = true;
+      // Abrissgranaten schlagen den geraden Weg zum Gegner frei.
+      if (me.breaker > 0 && !this.clearLine(me, foe) && Math.abs(angleTo(me.a, Math.atan2(foe.y - me.y, foe.x - me.x))) < 0.3) out.fire = true;
       mind.wait = out.fire ? BOT_WAIT[this.o.skill] + this.o.random() * 90 : 6;
       mind.misses = out.fire ? 0 : mind.misses + 1;
     }
@@ -471,25 +562,63 @@ export class Kettenknall implements Game {
 
   /** Boden und Mauern; neu gemalt, wenn eine Mauer bricht. */
   private paintWalls(g: CanvasRenderingContext2D): void {
-    rect(g, "#a9c9ad", 0, 0, W, H);
-    for (let i = 0; i < 50; i++) rect(g, "#98bb9d", (i * 71) % W, (i * 53) % H, 6, 2);
+    const look = MAPS[this.map]!.look ?? "gras";
+    const [ground, spot, light, shadow, joint, stone, edge] = LOOKS[look];
+    rect(g, ground, 0, 0, W, H);
+    for (let i = 0; i < 12; i++) {
+      const [x, y, w] = [(i * 127 + 30) % W, 26 + ((i * 71) % (H - 50)), 28 + ((i * 17) % 34)];
+      rect(g, spot, x - w / 2, y, w, 8);
+      rect(g, spot, x - w / 2 + 5, y - 3, w - 10, 14);
+    }
+    for (let i = 0; i < 90; i++) rect(g, i % 3 ? spot : light, (i * 71) % W, (i * 53) % H, i % 3 ? 5 : 3, i % 3 ? 2 : 1);
+    if (look === "gras" || look === "moor")
+      for (let i = 0; i < 26; i++) for (const [dx, h] of [[0, 3], [2, 5], [4, 2]] as const) rect(g, shadow, ((i * 89) % W) + dx, 24 + ((i * 43) % (H - 44)) - h, 1, h);
+    const solid = (x: number, y: number) => "#x".includes(this.grid[y]?.[x] ?? "#");
     this.grid.forEach((row, y) =>
       row.forEach((c, x) => {
-        if (c === "." || c === "b") return;
         const px = x * CELL;
         const py = y * CELL;
-        if (c === "~") return rect(g, "#3f8fb0", px, py, CELL, CELL);
+        if (c === "~") {
+          rect(g, "#3f8fb0", px, py, CELL, CELL);
+          // Ufer zum Land hin
+          if (this.grid[y - 1]?.[x] !== "~") rect(g, shadow, px, py, CELL, 4);
+          if (this.grid[y + 1]?.[x] !== "~") rect(g, light, px, py + CELL - 2, CELL, 2);
+          if (row[x - 1] !== "~") rect(g, shadow, px, py, 2, CELL);
+          if (row[x + 1] !== "~") rect(g, light, px + CELL - 2, py, 2, CELL);
+          return;
+        }
+        if (c === "m") {
+          rect(g, "#8a6b40", px, py, CELL, CELL);
+          for (let i = 0; i < 5; i++) rect(g, i % 2 ? "#6b5330" : "#a3834f", px + ((i * 7 + x * 3) % 13), py + 2 + ((i * 5 + y * 7) % 15), 7, 2);
+        } else if (c === "e") {
+          rect(g, "#b5dcec", px, py, CELL, CELL);
+          rect(g, "#cfeaf5", px + 1, py + 1, CELL - 2, CELL - 2);
+          for (let i = 0; i < 6; i++) rect(g, "#ffffff", px + 4 + i, py + 12 - i, 2, 1);
+          rect(g, "#ffffff", px + 13, py + 14, 3, 1);
+        }
+        if (solid(x, y)) return;
+        // Mauern werfen Schatten nach rechts unten.
+        if (solid(x, y - 1)) rect(g, shadow, px, py, CELL, 5);
+        if (solid(x - 1, y)) rect(g, shadow, px, py, 3, CELL);
+      }),
+    );
+    this.grid.forEach((row, y) =>
+      row.forEach((c, x) => {
+        const px = x * CELL;
+        const py = y * CELL;
         if (c === "x") {
           rect(g, "#a8562a", px, py, CELL, CELL);
           for (let i = 0; i < 4; i++) for (const bx of i % 2 ? [0, 6, 16] : [0, 11]) rect(g, "#d98a52", px + bx, py + i * 5, i % 2 ? (bx === 6 ? 9 : bx ? 4 : 5) : bx ? 9 : 10, 4);
-          return;
+          rect(g, "#f0b07a", px, py, CELL, 1);
         }
-        rect(g, "#7c4a5c", px, py, CELL, CELL);
-        rect(g, "#a06a78", px, py, 9, 8);
-        rect(g, "#a06a78", px + 11, py, 9, 8);
-        rect(g, "#a06a78", px, py + 10, 4, 8);
-        rect(g, "#a06a78", px + 6, py + 10, 9, 8);
-        rect(g, "#a06a78", px + 17, py + 10, 3, 8);
+        if (c !== "#") return;
+        rect(g, joint, px, py, CELL, CELL);
+        for (const [bx, by, w] of [[0, 0, 9], [11, 0, 9], [0, 10, 4], [6, 10, 9], [17, 10, 3]] as const) {
+          rect(g, stone, px + bx, py + by, w, 8);
+          rect(g, edge, px + bx, py + by, w, 1);
+        }
+        if (!solid(x, y + 1)) rect(g, joint, px, py + CELL - 4, CELL, 4);
+        if (look === "schnee" && !solid(x, y - 1)) rect(g, "#ffffff", px, py, CELL, 4 + ((x * 3) % 2));
       }),
     );
   }
@@ -509,11 +638,19 @@ export class Kettenknall implements Game {
   }
 
   draw(g: CanvasRenderingContext2D): void {
-    this.walls.draw(g, this.grid.join(), (b) => this.paintWalls(b));
-    // Wellen bewegen sich ständig.
+    this.walls.draw(g, `${this.map}${this.grid.join()}`, (b) => this.paintWalls(b));
+    const [, , , shadow] = LOOKS[MAPS[this.map]!.look ?? "gras"];
+    for (const m of this.marks) {
+      rect(g, shadow, m.x - m.size / 2, m.y - m.size / 2, m.size, m.size);
+      if (m.size < 4) continue;
+      rect(g, shadow, m.x - m.size / 2 - 2, m.y - m.size / 2 + 3, m.size + 4, m.size - 6);
+      rect(g, "#5b4a50", m.x - m.size / 4, m.y - m.size / 4, m.size / 2, m.size / 2);
+    }
+    // Wellen bewegen sich ständig, Lunten glimmen.
     this.grid.forEach((row, y) =>
       row.forEach((c, x) => {
         if (c === "~") for (let i = 0; i < 2; i++) rect(g, "#8fd0e0", x * CELL + ((i * 11 + x * 5 + Math.floor(this.tick / 14)) % 14), y * CELL + 4 + i * 9, 6, 1);
+        if (c === "f") this.drawKeg(g, x * CELL, y * CELL);
       }),
     );
     for (const m of this.mines) {
@@ -523,25 +660,44 @@ export class Kettenknall implements Game {
     }
     for (const c of this.crates) {
       if (c.life < 120 && c.life % 16 < 7) continue;
-      rect(g, "#7fa386", c.x - 8, c.y + 7, 17, 3);
-      rect(g, "#5a3015", c.x - 8, c.y - 8, 16, 16);
-      rect(g, "#fff3c4", c.x - 7, c.y - 7, 14, 14);
-      ICONS[c.extra].draw(g, c.x, c.y);
+      const y = c.y - (this.tick % 50 < 25 ? 1 : 0);
+      rect(g, shadow, c.x - 8, c.y + 7, 17, 3);
+      rect(g, "#5a3015", c.x - 8, y - 8, 16, 16);
+      rect(g, "#fff3c4", c.x - 7, y - 7, 14, 14);
+      ICONS[c.extra].draw(g, c.x, y);
     }
     this.tanks.forEach((t, i) => {
+      rect(g, shadow, t.x - 7, t.y + 3, 17, 7);
       if (t.turbo > 0) for (let n = 1; n < 4; n++) if ((this.tick + n) % 4 < 2) rect(g, "#ff8a3c", t.x - Math.cos(t.a) * (8 + n * 4) - 1, t.y - Math.sin(t.a) * (8 + n * 4) - 1, 4 - n, 4 - n);
       if (this.freeze > 0 || !(t.safe % 12 > 6)) TANKS[i]!.draw(g, t.x, t.y, { steps: Math.round((t.a / (2 * Math.PI)) * 32) });
       if (t.shield) for (let n = 0; n < 10; n++) rect(g, n % 2 ? "#ffffff" : "#5e97ff", t.x + Math.cos(n * 0.628 + this.tick / 20) * 13 - 1, t.y + Math.sin(n * 0.628 + this.tick / 20) * 13 - 1, 3, 3);
       if (t.frost > 0) for (let n = 0; n < 8; n++) rect(g, n % 2 ? "#e4fbff" : "#7fd4ea", t.x - 9 + ((n * 7) % 17), t.y - 8 + ((n * 5) % 15), 3, 3);
-      const own = (["faecher", "gummi", "rakete"] as const).filter((e) => (e === "faecher" ? t.fan : e === "gummi" ? t.rubber : t.rocket) > 0);
+      // Verdrehte Lenkung: Sternchen kreisen über dem Turm.
+      if (t.dizzy > 0) for (let n = 0; n < 4; n++) rect(g, n % 2 ? "#ffe27a" : "#c98aff", t.x + Math.cos(n * 1.57 + this.tick / 8) * 11 - 1, t.y - 9 + Math.sin(n * 1.57 + this.tick / 8) * 4 - 1, 3, 3);
+      const shots = { faecher: t.fan, gummi: t.rubber, rakete: t.rocket, abriss: t.breaker };
+      const own = (["faecher", "gummi", "rakete", "abriss"] as const).filter((e) => shots[e] > 0);
       own.forEach((e, n) => ICONS[e].draw(g, t.x + (n - (own.length - 1) / 2) * 11, t.y - 17));
     });
     for (const s of this.shells) {
       if (s.life < Infinity) rect(g, this.tick % 4 < 2 ? "#ffe27a" : "#ff8a3c", s.x - s.vx * 2.5 - 2, s.y - s.vy * 2.5 - 2, 4, 4);
+      rect(g, shadow, s.x - 2, s.y + 7, 5, 2);
+      if (s.breaker) rect(g, "#2a2433", s.x - 5, s.y - 5, 10, 10);
       drawShot(g, s);
     }
     // Büsche zuletzt: Sie verdecken, wer darin steht.
-    this.bushes.draw(g, this.grid.join(), (b) => this.paintBushes(b));
+    this.bushes.draw(g, `${this.map}${this.grid.join()}`, (b) => this.paintBushes(b));
     this.fx.draw(g);
+    if (MAPS[this.map]!.look === "schnee") for (let i = 0; i < 30; i++) rect(g, "#ffffff", (i * 57 + Math.sin(this.tick / 40 + i) * 9) % W, (i * 41 + this.tick * (0.4 + (i % 3) * 0.2)) % H, 2, 2);
+  }
+
+  private drawKeg(g: CanvasRenderingContext2D, x: number, y: number): void {
+    rect(g, "#5b4a50", x + 4, y + 16, 15, 3);
+    rect(g, "#8f1a0d", x + 3, y + 3, 14, 14);
+    rect(g, "#c22a18", x + 4, y + 2, 12, 15);
+    rect(g, "#ff7a52", x + 6, y + 2, 2, 15);
+    for (const dy of [5, 13]) rect(g, "#d9d2c2", x + 3, y + dy, 14, 1);
+    rect(g, "#ffe27a", x + 7, y + 7, 5, 5);
+    rect(g, "#2a1420", x + 8, y + 8, 3, 3);
+    rect(g, this.tick % 16 < 8 ? "#ffe27a" : "#ff8a3c", x + 9, y - 1, 2, 3);
   }
 }

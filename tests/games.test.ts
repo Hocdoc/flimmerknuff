@@ -234,7 +234,7 @@ describe("Querschläger", () => {
   });
   it("lässt Zugteile nur ganz außerhalb des Bildes auftauchen", () => {
     const game = sceneWith("lok");
-    const train = game.obstacles;
+    const train = game.obstacles.filter((o) => o.kind === "lok" || o.kind === "waggon");
     let wraps = 0;
     for (let i = 0; i < 1500; i++) {
       const before = train.map((o) => o.y);

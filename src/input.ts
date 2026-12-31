@@ -76,10 +76,10 @@ export function listenPad(pad: HTMLElement, player: 0 | 1): void {
   pad.addEventListener("contextmenu", (e) => e.preventDefault());
 }
 
-function readKeys(set: 0 | 1): PlayerInput {
-  const k = KEYS[set];
-  const on = (code: string) => (down.has(code) ? 1 : 0);
-  return { x: on(k.right) - on(k.left), y: on(k.down) - on(k.up), fire: down.has(k.fire), analog: false };
+/** Mehrere Tastensätze gelten zusammen, etwa Pfeile zum Laufen und Leertaste zum Schießen. */
+function readKeys(...sets: (0 | 1)[]): PlayerInput {
+  const on = (key: keyof (typeof KEYS)[number]) => sets.some((set) => down.has(KEYS[set][key]));
+  return { x: Number(on("right")) - Number(on("left")), y: Number(on("down")) - Number(on("up")), fire: on("fire"), analog: false };
 }
 
 function readGamepad(pad: Gamepad | null | undefined): PlayerInput | null {
@@ -96,6 +96,6 @@ const busy = (i: PlayerInput | null): i is PlayerInput => !!i && (i.x !== 0 || i
 /** Aktuelle Eingabe einer Person; allein gelten alle Tasten und jedes Gamepad. */
 export function readInput(player: 0 | 1, alone: boolean): PlayerInput {
   const pads = [...(navigator.getGamepads?.() ?? [])].filter((p) => p !== null);
-  const sources = alone ? [readKeys(0), readKeys(1), ...pads.map(readGamepad)] : [readKeys(player), readGamepad(pads[player])];
+  const sources = alone ? [readKeys(0, 1), ...pads.map(readGamepad)] : [readKeys(player), readGamepad(pads[player])];
   return sources.find(busy) ?? { ...touch[player]!, analog: true };
 }

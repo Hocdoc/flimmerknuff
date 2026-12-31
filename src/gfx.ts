@@ -94,7 +94,6 @@ export function drawShot(g: CanvasRenderingContext2D, b: { x: number; y: number;
   rect(g, SHOT_LIGHT[b.owner], b.x - 1, b.y - 1, 2, 2);
 }
 
-/** Kurzlebige Teilchen, nur Dekoration. */
 /** Bild, das über viele Schritte gleich bleibt: wird nur neu gemalt, wenn sich key ändert. */
 export class Backdrop {
   private canvas: HTMLCanvasElement | null = null;
@@ -116,26 +115,58 @@ export class Backdrop {
   }
 }
 
+/** Kurzlebige Teilchen, nur Dekoration: Funken, Rauch und aufsteigende Punktezahlen. */
 export class Particles {
-  private list: { x: number; y: number; vx: number; vy: number; life: number; color: string }[] = [];
-  burst(x: number, y: number, colors: readonly string[], count = 12, speed = 1.6): void {
+  private list: { x: number; y: number; vx: number; vy: number; life: number; color: string; size: number; fall: number }[] = [];
+  private numbers: { x: number; y: number; n: number; color: string; life: number }[] = [];
+
+  /** fall: Schwerkraft je Schritt, etwa 0.08 für Trümmer; negativ steigt auf. */
+  burst(x: number, y: number, colors: readonly string[], count = 12, speed = 1.6, fall = 0): void {
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
       const s = speed * (0.3 + Math.random() * 0.7);
-      this.list.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 14 + Math.random() * 16, color: colors[i % colors.length]! });
+      this.list.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 14 + Math.random() * 16, color: colors[i % colors.length]!, size: i % 4 ? 2 : 3, fall });
     }
   }
+
+  /** Einzelnes Teilchen für Spuren wie Staub, Qualm oder Funkenflug. */
+  puff(x: number, y: number, color: string, size = 2, vx = 0, vy = 0, life = 16): void {
+    this.list.push({ x, y, vx, vy, life, color, size, fall: 0 });
+  }
+
+  /** Punktezahl, die vom Ort des Geschehens aufsteigt. */
+  points(x: number, y: number, n: number, color = "#ffe27a"): void {
+    const half = String(n).length * 4;
+    this.numbers.push({ x: Math.max(half, Math.min(W - half, x)), y: Math.max(14, y), n, color, life: 44 });
+  }
+
   update(): void {
     for (const p of this.list) {
       p.x += p.vx;
       p.y += p.vy;
       p.vx *= 0.95;
-      p.vy *= 0.95;
+      p.vy = p.vy * 0.95 + p.fall;
       p.life--;
     }
     this.list = this.list.filter((p) => p.life > 0);
+    for (const p of this.numbers) {
+      p.y -= p.life > 24 ? 0.5 : 0.1;
+      p.life--;
+    }
+    this.numbers = this.numbers.filter((p) => p.life > 0);
   }
+
   draw(g: CanvasRenderingContext2D): void {
-    for (const p of this.list) rect(g, p.color, p.x - 1, p.y - 1, 2, 2);
+    for (const p of this.list) {
+      const size = p.life < 7 ? Math.max(1, p.size - 1) : p.size;
+      rect(g, p.color, p.x - size / 2, p.y - size / 2, size, size);
+    }
+    for (const p of this.numbers) {
+      if (p.life < 10 && p.life % 4 < 2) continue;
+      const x = Math.round(p.x);
+      const y = Math.round(p.y) + 0.5;
+      for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const) drawNumber(g, p.n, x + dx, y + dy, 1, "#1b0a16");
+      drawNumber(g, p.n, x, y, 1, p.color);
+    }
   }
 }

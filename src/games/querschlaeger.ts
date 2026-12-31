@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { clamp, duelResult, H, W, type Game, type GameOptions, type GameResult, type Hud, type PlayerIndex, type PlayerInput } from "../game";
 import { big, hop, sky } from "../finale";
-import { drawNumber, drawShot, mirror, Particles, rect, Sprite, TEAM } from "../gfx";
+import { Backdrop, drawNumber, drawShot, mirror, Particles, rect, Sprite, TEAM } from "../gfx";
 
 export const GOAL = 10;
 const SPEED = 2.6;
@@ -34,54 +34,83 @@ const LOOP = 5 * CAR;
 const BLAST = 38;
 /** Extras aus der Kiste: Stern fängt einen Treffer ab, Fächer schießt dreifach, Stiefel machen schnell,
  * Hufeisen lässt öfter abprallen, Colt erlaubt zwei Schüsse zugleich, Dynamit sprengt beim ersten Aufprall, die Uhr bremst den anderen.
- * Geisterkugeln fliegen durch Hindernisse, dicke Kugeln treffen leichter, der Trank macht klein, der Wirbel tauscht die Plätze. */
-export const EXTRAS = ["stern", "faecher", "stiefel", "hufeisen", "colt", "dynamit", "uhr", "geist", "dick", "trank", "wirbel"] as const;
+ * Geisterkugeln fliegen durch Hindernisse, dicke Kugeln treffen leichter, der Trank macht klein, der Wirbel tauscht die Plätze.
+ * Splitterkugeln teilen sich beim ersten Abprallen, die Pfanne schickt eine Kugel zum Schützen zurück. */
+export const EXTRAS = ["stern", "faecher", "stiefel", "hufeisen", "colt", "dynamit", "uhr", "geist", "dick", "trank", "wirbel", "splitter", "pfanne"] as const;
 type Extra = (typeof EXTRAS)[number];
 const FAN_SHOTS = 2;
 const GHOST_SHOTS = 2;
 const BIG_SHOTS = 3;
+const SPLIT_SHOTS = 2;
+/** Mehr Kugeln je Schütze gibt es auch mit Splittern nicht. */
+const MOST = 4;
 const LUCK = 4;
 const SLOW_TIME = 360;
 /** Kristalle beschleunigen Kugeln bis zu diesem Tempo je Achse. */
 const FASTEST = 4.4;
-const NOTHING = { star: false, fan: 0, boots: false, luck: false, twin: false, bomb: false, slow: 0, ghost: 0, big: 0, small: false };
+const NOTHING = { star: false, fan: 0, boots: false, luck: false, twin: false, bomb: false, slow: 0, ghost: 0, big: 0, small: false, split: 0, pan: false };
 const CRATE_LIFE = 540;
 const TOP = 10;
+/** Umlauf eines Geysirs in Schritten: ab BUBBLE brodelt er, ab ERUPT schießt er hoch. */
+export const GEYSER = 320;
+const BUBBLE = 215;
+const ERUPT = 280;
 
-type Kind = "kaktus" | "fass" | "pulver" | "lok" | "waggon" | "busch" | "fels" | "mauer" | "grab" | "kuh" | "tisch" | "kutsche" | "kristall" | "teich" | "heu" | "stollen";
+type Kind = "kaktus" | "fass" | "pulver" | "lok" | "waggon" | "busch" | "fels" | "mauer" | "grab" | "kuh" | "tisch" | "kutsche" | "kristall" | "teich" | "heu" | "stollen" | "geysir" | "treibsand" | "schneemann";
+/** Darüber kann man laufen und schießen. */
+const FLAT: readonly Kind[] = ["geysir", "treibsand"];
 interface Obstacle { kind: Kind; x: number; y: number; w: number; h: number; vy: number }
-export interface Bullet { x: number; y: number; vx: number; vy: number; owner: PlayerIndex; bounces: number; max: number; bomb: boolean; ghost: boolean; big: boolean }
-interface Cowboy { x: number; y: number; aiming: boolean; aim: number; held: number; cooldown: number; down: number; step: number; face: 1 | -1; star: boolean; fan: number; boots: boolean; luck: boolean; twin: boolean; bomb: boolean; slow: number; ghost: number; big: number; small: boolean }
+export interface Bullet { x: number; y: number; vx: number; vy: number; owner: PlayerIndex; bounces: number; max: number; bomb: boolean; ghost: boolean; big: boolean; split?: boolean }
+interface Cowboy { x: number; y: number; aiming: boolean; aim: number; held: number; cooldown: number; down: number; step: number; face: 1 | -1; star: boolean; fan: number; boots: boolean; luck: boolean; twin: boolean; bomb: boolean; slow: number; ghost: number; big: number; small: boolean; split: number; pan: boolean }
 
 const box = (kind: Kind, x: number, y: number, w: number, h: number, vy = 0): Obstacle => ({ kind, x, y, w, h, vy });
 /** Je zwei gleiche Hindernisse, das zweite um die Bildmitte gedreht: so ist kein Platz im Vorteil. */
 const pair = (kind: Kind, x: number, y: number, w: number, h: number, vy = 0): Obstacle[] => [box(kind, x, y, w, h, vy), box(kind, W - x - w, H - y - h, w, h, -vy)];
+/** Boden je Landschaft: Grundfarbe, Flecken, Glanz, Schatten. */
+const LOOKS = {
+  sand: ["#e9bd6b", "#dba956", "#f4d08a", "#c99645"],
+  nacht: ["#8a7399", "#7a6489", "#a28cb0", "#635077"],
+  schnee: ["#dfe8f0", "#c8d5e2", "#ffffff", "#a5b8ca"],
+  wiese: ["#a8bf68", "#94ad57", "#c3d582", "#7c9446"],
+  dielen: ["#c08c56", "#a87443", "#d0a06a", "#8e5e34"],
+  hoehle: ["#a68c88", "#947976", "#bba29c", "#775f60"],
+  glut: ["#d98f60", "#c67a4c", "#eaa97a", "#a95f3a"],
+} as const;
+type Look = keyof typeof LOOKS;
 /** Links von x = 70 und rechts von W - 70 bleibt alles frei, dort beginnen die Runden. */
-export const SCENES: { name: string; build: () => Obstacle[] }[] = [
+export const SCENES: { name: string; look?: Look; build: () => Obstacle[] }[] = [
   { name: t("Kakteental", "Cactus Valley"), build: () => [...pair("kaktus", 132, 34, 14, 30), ...pair("kaktus", 132, 130, 14, 30), ...pair("fels", 84, 70, 18, 16)] },
   { name: t("Fasslager", "Barrel Yard"), build: () => [...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => box(i % 3 === 1 ? "pulver" : "fass", i % 2 ? 164 : 142, 22 + i * 26, 14, 17)), ...pair("mauer", 92, 48, 12, 34), ...pair("mauer", 92, 158, 12, 34)] },
   { name: t("Güterzug", "Freight Train"), build: () => [...[0, 1, 2, 3].map((i) => box(i ? "waggon" : "lok", 146, -110 - i * CAR, 28, 44, 1)), ...pair("fels", 84, 50, 20, 26), ...pair("kaktus", 86, 154, 14, 30)] },
-  { name: t("Friedhof", "Boot Hill"), build: () => [84, 124, 184, 224].flatMap((x, i) => [0, 1, 2, 3].map((n) => box("grab", x, (i % 2 ? 52 : 28) + n * 48, 12, 16))) },
+  { name: t("Friedhof", "Boot Hill"), look: "nacht", build: () => [84, 124, 184, 224].flatMap((x, i) => [0, 1, 2, 3].map((n) => box("grab", x, (i % 2 ? 52 : 28) + n * 48, 12, 16))) },
   { name: t("Buschwind", "Tumbleweed"), build: () => [...pair("busch", 126, 40, 16, 16, 1.1), box("fels", 148, 104, 24, 32), ...pair("mauer", 78, 60, 26, 12), ...pair("mauer", 78, 168, 26, 12)] },
-  { name: t("Geisterstadt", "Ghost Town"), build: () => [...pair("mauer", 86, 44, 12, 48), ...pair("mauer", 98, 44, 26, 12), ...pair("mauer", 86, 160, 40, 12), ...pair("mauer", 150, 72, 20, 14), box("fass", 153, 111, 14, 17)] },
-  { name: t("Kuhweide", "Cow Pasture"), build: () => [...pair("kuh", 120, 60, 24, 17, 0.5), box("fels", 151, 40, 18, 16), box("fels", 151, 184, 18, 16), box("kaktus", 153, 105, 14, 30), ...pair("mauer", 80, 100, 10, 40)] },
-  { name: t("Goldmine", "Gold Mine"), build: () => [...pair("fels", 112, 28, 30, 24), ...pair("fels", 112, 108, 18, 24), ...pair("fels", 112, 188, 30, 24), ...pair("pulver", 153, 62, 14, 17), box("mauer", 148, 112, 24, 16), ...pair("mauer", 78, 70, 12, 26)] },
-  { name: t("Saloon", "Saloon"), build: () => [...pair("tisch", 84, 36, 22, 18), ...pair("tisch", 84, 150, 22, 18), ...pair("tisch", 126, 84, 22, 18), ...pair("tisch", 126, 194, 22, 18), box("mauer", 151, 100, 18, 40)] },
+  { name: t("Geisterstadt", "Ghost Town"), look: "glut", build: () => [...pair("mauer", 86, 44, 12, 48), ...pair("mauer", 98, 44, 26, 12), ...pair("mauer", 86, 160, 40, 12), ...pair("mauer", 150, 72, 20, 14), box("fass", 153, 111, 14, 17)] },
+  { name: t("Kuhweide", "Cow Pasture"), look: "wiese", build: () => [...pair("kuh", 120, 60, 24, 17, 0.5), box("fels", 151, 40, 18, 16), box("fels", 151, 184, 18, 16), box("kaktus", 153, 105, 14, 30), ...pair("mauer", 80, 100, 10, 40)] },
+  { name: t("Goldmine", "Gold Mine"), look: "hoehle", build: () => [...pair("fels", 112, 28, 30, 24), ...pair("fels", 112, 108, 18, 24), ...pair("fels", 112, 188, 30, 24), ...pair("pulver", 153, 62, 14, 17), box("mauer", 148, 112, 24, 16), ...pair("mauer", 78, 70, 12, 26)] },
+  { name: t("Saloon", "Saloon"), look: "dielen", build: () => [...pair("tisch", 84, 36, 22, 18), ...pair("tisch", 84, 150, 22, 18), ...pair("tisch", 126, 84, 22, 18), ...pair("tisch", 126, 194, 22, 18), box("mauer", 151, 100, 18, 40)] },
   { name: t("Postkutsche", "Stagecoach"), build: () => [...pair("kutsche", 98, 40, 26, 38, 0.8), ...pair("kaktus", 153, 32, 14, 30), box("fels", 148, 104, 24, 32)] },
-  { name: t("Kristallhöhle", "Crystal Cave"), build: () => [...pair("kristall", 92, 60, 14, 22), ...pair("kristall", 92, 156, 14, 22), ...pair("kristall", 132, 28, 14, 22), ...pair("kristall", 128, 108, 14, 22), box("fels", 151, 60, 18, 20), box("fels", 151, 160, 18, 20)] },
+  { name: t("Kristallhöhle", "Crystal Cave"), look: "hoehle", build: () => [...pair("kristall", 92, 60, 14, 22), ...pair("kristall", 92, 156, 14, 22), ...pair("kristall", 132, 28, 14, 22), ...pair("kristall", 128, 108, 14, 22), box("fels", 151, 60, 18, 20), box("fels", 151, 160, 18, 20)] },
   { name: t("Doppelgleis", "Double Track"), build: () => [...[100, 192].flatMap((x, k) => [0, 1, 2].map((i) => box(i ? "waggon" : "lok", x, -110 - k * 200 - i * CAR, 28, 44, 1))), ...pair("fels", 150, 40, 20, 24), box("mauer", 153, 104, 14, 32)] },
-  { name: t("Schlucht", "Canyon"), build: () => [...pair("fels", 104, 14, 24, 62), ...pair("fels", 104, 164, 24, 62), box("fels", 148, 92, 24, 56), ...pair("kaktus", 153, 26, 14, 30)] },
+  { name: t("Schlucht", "Canyon"), look: "glut", build: () => [...pair("fels", 104, 14, 24, 62), ...pair("fels", 104, 164, 24, 62), box("fels", 148, 92, 24, 56), ...pair("kaktus", 153, 26, 14, 30)] },
   { name: t("Stampede", "Stampede"), build: () => [...pair("kuh", 84, 40, 24, 17, 0.9), ...pair("kuh", 128, 150, 24, 17, 1.2)] },
   { name: t("Sprengplatz", "Blast Site"), build: () => [...pair("pulver", 92, 50, 14, 17), ...pair("pulver", 92, 176, 14, 17), ...pair("pulver", 130, 92, 14, 17), ...pair("pulver", 130, 124, 14, 17), ...pair("mauer", 148, 40, 24, 12)] },
   { name: t("Oase", "Oasis"), build: () => [box("teich", 128, 82, 64, 76), ...pair("kaktus", 106, 32, 14, 30), ...pair("kaktus", 106, 178, 14, 30), ...pair("fels", 80, 108, 16, 24), ...pair("grab", 154, 30, 12, 16)] },
-  { name: t("Heuernte", "Haymaking"), build: () => [...pair("heu", 96, 40, 20, 18), ...pair("heu", 96, 104, 20, 18), ...pair("heu", 128, 160, 20, 18), box("fels", 151, 108, 18, 24)] },
-  { name: t("Stollen", "Mine Shaft"), build: () => [...pair("stollen", 96, 50, 16, 40), box("fels", 148, 100, 24, 40), ...pair("mauer", 126, 180, 24, 12), ...pair("fass", 96, 150, 14, 17)] },
+  { name: t("Heuernte", "Haymaking"), look: "wiese", build: () => [...pair("heu", 96, 40, 20, 18), ...pair("heu", 96, 104, 20, 18), ...pair("heu", 128, 160, 20, 18), box("fels", 151, 108, 18, 24)] },
+  { name: t("Stollen", "Mine Shaft"), look: "hoehle", build: () => [...pair("stollen", 96, 50, 16, 40), box("fels", 148, 100, 24, 40), ...pair("mauer", 126, 180, 24, 12), ...pair("fass", 96, 150, 14, 17)] },
   { name: t("Bahnübergang", "Railroad Crossing"), build: () => [...[0, 1, 2].map((i) => box(i ? "waggon" : "lok", 146, -110 - i * CAR, 28, 44, 1.2)), ...pair("kutsche", 92, 50, 26, 38, 0.6)] },
-  { name: t("Glitzersturm", "Glitter Storm"), build: () => [...pair("kristall", 96, 50, 14, 22), ...pair("kristall", 96, 170, 14, 22), ...pair("busch", 130, 60, 16, 16, 0.9), box("fels", 152, 108, 16, 24)] },
+  { name: t("Glitzersturm", "Glitter Storm"), look: "nacht", build: () => [...pair("kristall", 96, 50, 14, 22), ...pair("kristall", 96, 170, 14, 22), ...pair("busch", 130, 60, 16, 16, 0.9), box("fels", 152, 108, 16, 24)] },
   { name: t("Rollende Ballen", "Rolling Bales"), build: () => [...pair("heu", 84, 40, 20, 18, 0.8), ...pair("heu", 122, 150, 20, 18, 1.1), box("mauer", 151, 60, 18, 20), box("mauer", 151, 160, 18, 20)] },
   { name: t("Pulverzug", "Powder Express"), build: () => [...[0, 1, 2, 3].map((i) => box(i ? "waggon" : "lok", 146, -110 - i * CAR, 28, 44, 1)), ...pair("pulver", 110, 60, 14, 17), ...pair("pulver", 110, 160, 14, 17), ...pair("mauer", 80, 100, 12, 40)] },
   { name: t("Fort", "Fort"), build: () => [...pair("mauer", 96, 60, 12, 30), ...pair("mauer", 96, 150, 12, 30), ...pair("mauer", 120, 20, 30, 12), ...pair("mauer", 120, 208, 30, 12), ...pair("heu", 126, 100, 20, 18), box("pulver", 153, 112, 14, 17)] },
-  { name: t("Zauberquelle", "Magic Spring"), build: () => [...pair("stollen", 128, 30, 16, 40), ...pair("kristall", 92, 100, 14, 22), box("teich", 132, 92, 56, 56), ...pair("grab", 84, 170, 12, 16)] },
+  { name: t("Zauberquelle", "Magic Spring"), look: "nacht", build: () => [...pair("stollen", 128, 30, 16, 40), ...pair("kristall", 92, 100, 14, 22), box("teich", 132, 92, 56, 56), ...pair("grab", 84, 170, 12, 16)] },
+  { name: t("Geysirfeld", "Geyser Field"), look: "glut", build: () => [...pair("geysir", 102, 52, 24, 20), ...pair("geysir", 102, 150, 24, 20), box("fels", 148, 104, 24, 32), ...pair("kaktus", 153, 34, 14, 30)] },
+  { name: t("Treibsand", "Quicksand"), build: () => [box("treibsand", 118, 80, 84, 80), ...pair("kaktus", 96, 30, 14, 30), ...pair("kaktus", 96, 180, 14, 30), ...pair("fels", 80, 112, 16, 16)] },
+  { name: t("Geisterstunde", "Witching Hour"), look: "nacht", build: () => [...[50, 112, 174].flatMap((y) => pair("grab", 90, y, 12, 16)), ...pair("busch", 128, 60, 16, 16, 0.8), box("mauer", 153, 98, 14, 44)] },
+  { name: t("Schneemannparade", "Snowman Parade"), look: "schnee", build: () => [...[38, 110, 182].flatMap((y) => pair("schneemann", 98, y, 14, 20)), ...pair("schneemann", 132, 70, 14, 20, 0.7), box("fels", 151, 104, 18, 32)] },
+  { name: t("Winterexpress", "Winter Express"), look: "schnee", build: () => [...[0, 1, 2, 3].map((i) => box(i ? "waggon" : "lok", 146, -110 - i * CAR, 28, 44, 1.4)), ...pair("schneemann", 102, 50, 14, 20), ...pair("schneemann", 102, 160, 14, 20), ...pair("fels", 80, 106, 18, 28)] },
+  { name: t("Mondscheinfahrt", "Moonlight Ride"), look: "nacht", build: () => [...pair("kutsche", 94, 44, 26, 38, 0.9), ...pair("kuh", 126, 150, 24, 17, 0.7), box("kaktus", 153, 105, 14, 30)] },
+  { name: t("Vulkankrater", "Volcano Crater"), look: "glut", build: () => [box("geysir", 146, 106, 28, 28), ...pair("kristall", 96, 60, 14, 22), ...pair("pulver", 96, 156, 14, 17), ...pair("fels", 126, 28, 22, 22)] },
+  { name: t("Almwiese", "Alpine Meadow"), look: "wiese", build: () => [box("teich", 126, 86, 68, 68), ...pair("kuh", 88, 50, 24, 17, 0.6), ...pair("heu", 126, 32, 20, 18), ...pair("fass", 128, 180, 14, 17)] },
 ];
 
 const onRails = (o: Obstacle) => o.kind === "waggon" || o.kind === "lok";
@@ -115,6 +144,8 @@ const ICONS: Record<Extra, Sprite> = {
   geist: new Sprite(["..ggggg..", ".ggggggg.", ".gkgggkg.", ".ggggggg.", ".ggggggg.", ".ggggggg.", ".g.gg.gg."], { g: "#7ab8c8", k: "#2a1420" }),
   dick: new Sprite(["..kkkkk..", ".kkwwkkk.", ".kwwkkkk.", ".kkkkkkk.", ".kkkkkkk.", ".kkkkkkk.", "..kkkkk.."], { k: "#2a2433", w: "#b4b1bd" }),
   trank: new Sprite(["...bbb...", "...www...", "...www...", "..wgggw..", ".wgggggw.", ".wggwggw.", "..wwwww.."], { b: "#a8602a", w: "#8ea8b8", g: "#3f9a4a" }),
+  splitter: new Sprite(["......kk.", ".....kk..", "kkk.kk...", "kkkkk..y.", "kkk.kk...", ".....kk..", "......kk."], { k: "#b0562a", y: "#ff8a3c" }),
+  pfanne: new Sprite([".kkkk....", "kddddk...", "kdwddk...", "kddddkbbb", "kddddk...", ".kkkk...."], { k: "#2a2433", d: "#5d5568", w: "#b4b1bd", b: "#a8602a" }),
   wirbel: new Sprite([".rrrrr...", ".r....r..", "....rrrr.", ".b...rr..", "bbbb.....", ".b....b..", "...bbbbb."], { r: "#d4301c", b: "#2350b8" }),
 };
 
@@ -133,6 +164,9 @@ export class Querschlaeger implements Game {
   private freeze = 0;
   private tick = 0;
   private fx = new Particles();
+  private ground = new Backdrop();
+  /** Neue Kugeln aus Splittern, kommen nach dem Schritt dazu. */
+  private born: Bullet[] = [];
   private brain = [0, 1].map(() => ({ wait: 60, tries: 0, plan: null as null | { aim: number; hold: number; side: 1 | -1 }, dodge: true, seen: null as Bullet | null, goalY: H / 2, goalX: 0, x: 0, y: 0, crate: null as Querschlaeger["crate"], greedy: false }));
 
   constructor(private o: GameOptions) {
@@ -150,11 +184,12 @@ export class Querschlaeger implements Game {
       ...this.score,
       this.scene,
       this.freeze,
-      ...this.men.flatMap((m) => [m.x, m.y, Number(m.aiming), m.aim, m.held, m.cooldown, m.face, Number(m.star), m.fan, Number(m.boots), Number(m.luck), Number(m.twin), Number(m.bomb), m.slow, m.ghost, m.big, Number(m.small)]),
-      ...this.bullets.flatMap((b) => [b.x, b.y, b.vx, b.vy, b.owner, b.bounces, b.max, Number(b.bomb), Number(b.ghost), Number(b.big)]),
+      ...this.men.flatMap((m) => [m.x, m.y, Number(m.aiming), m.aim, m.held, m.cooldown, m.face, Number(m.star), m.fan, Number(m.boots), Number(m.luck), Number(m.twin), Number(m.bomb), m.slow, m.ghost, m.big, Number(m.small), m.split, Number(m.pan)]),
+      ...this.bullets.flatMap((b) => [b.x, b.y, b.vx, b.vy, b.owner, b.bounces, b.max, Number(b.bomb), Number(b.ghost), Number(b.big), b.split ? 1 : 0]),
       ...this.obstacles.flatMap((o) => [o.x, o.y, o.vy]),
       this.nextCrate,
       this.dice,
+      this.tick % GEYSER,
       ...(this.crate ? [this.crate.x, this.crate.y, EXTRAS.indexOf(this.crate.extra), this.crate.life] : []),
     ];
   }
@@ -187,7 +222,7 @@ export class Querschlaeger implements Game {
     return x + BODY_X > o.x && x - BODY_X < o.x + o.w && y + BODY_Y > o.y && y - BODY_Y < o.y + o.h;
   }
   private blocked(x: number, y: number): boolean {
-    return this.obstacles.some((o) => this.overlaps(o, x, y));
+    return this.obstacles.some((o) => !FLAT.includes(o.kind) && this.overlaps(o, x, y));
   }
 
   /** Bewegt Züge und Büsche. Der Busch schiebt Cowboys vor sich her, der Zug überfährt sie. */
@@ -217,12 +252,29 @@ export class Querschlaeger implements Game {
     if (hit.length) this.fell(hit);
   }
 
+  /** Steht (x, y) mit den Füßen in so einer Stelle am Boden? */
+  private standsIn(kind: Kind, x: number, y: number, more = 0): Obstacle | undefined {
+    return this.obstacles.find((o) => o.kind === kind && x > o.x - more && x < o.x + o.w + more && y + 7 > o.y - more && y + 7 < o.y + o.h + more);
+  }
+
+  /** Alle Geysire brodeln gemeinsam und werfen um, wer dann noch darauf steht. */
+  private updateGeysers(): void {
+    const geysers = this.obstacles.filter((o) => o.kind === "geysir");
+    if (!geysers.length) return;
+    const at = this.tick % GEYSER;
+    if (at === BUBBLE) this.o.sound("warn");
+    if (at === ERUPT) this.o.sound("splash");
+    if (at < BUBBLE) return;
+    for (const o of geysers) if (at % 3 === 0) this.fx.puff(o.x + o.w / 2 + (Math.random() - 0.5) * 12, o.y + o.h / 2, at % 2 ? "#ffffff" : "#a8ecec", at < ERUPT ? 2 : 4, (Math.random() - 0.5) * 0.8, at < ERUPT ? -0.5 : -3.4, at < ERUPT ? 12 : 26);
+    if (at >= ERUPT) this.fell(([0, 1] as const).filter((i) => this.standsIn("geysir", this.men[i].x, this.men[i].y)));
+  }
+
   private updateCrate(): void {
     if (!this.crate) {
       if (--this.nextCrate > 0) return;
       const x = 124 + this.roll(73);
       const y = 40 + this.roll(160);
-      if (this.blocked(x, y)) return; // nächster Schritt, nächster Versuch
+      if (this.obstacles.some((o) => this.overlaps(o, x, y))) return; // nächster Schritt, nächster Versuch
       this.crate = { x, y, extra: EXTRAS[this.roll(EXTRAS.length)]!, life: CRATE_LIFE };
       return;
     }
@@ -241,13 +293,15 @@ export class Querschlaeger implements Game {
       else if (c.extra === "geist") m.ghost = GHOST_SHOTS;
       else if (c.extra === "dick") m.big = BIG_SHOTS;
       else if (c.extra === "trank") m.small = true;
+      else if (c.extra === "splitter") m.split = SPLIT_SHOTS;
+      else if (c.extra === "pfanne") m.pan = true;
       else if (c.extra === "wirbel") {
         const [a, b] = this.men;
         [a.x, a.y, b.x, b.y] = [b.x, b.y, a.x, a.y];
         for (const n of this.men) this.fx.burst(n.x, n.y, ["#ffffff", "#a9c8ff"], 14, 1.8);
       } else this.men[1 - finder]!.slow = SLOW_TIME;
       this.fx.burst(c.x, c.y, ["#ffe27a", "#ffffff"], 14, 1.6);
-      this.o.sound("pick");
+      this.o.sound(c.extra === "uhr" ? "freeze" : c.extra === "wirbel" ? "zap" : "power");
     } else if (--c.life > 0) return;
     this.crate = null;
     this.nextCrate = 180 + this.roll(180);
@@ -268,6 +322,7 @@ export class Querschlaeger implements Game {
       return;
     }
     this.moveObstacles();
+    this.updateGeysers();
     if (this.freeze > 0) return;
     this.updateCrate();
     this.men.forEach((m, i) => this.control(m, i as PlayerIndex, inputs[i as PlayerIndex]));
@@ -277,11 +332,20 @@ export class Querschlaeger implements Game {
       if (alive && b.bounces !== before) this.o.sound("bounce");
       const target = (1 - b.owner) as PlayerIndex;
       if (alive && this.freeze === 0 && this.touches(b, this.men[target])) {
+        if (this.men[target].pan) {
+          // Mit der Bratpfanne zurück an den Absender
+          this.men[target].pan = false;
+          Object.assign(b, { owner: target, vx: -b.vx, vy: -b.vy, bounces: 0 });
+          this.fx.burst(b.x, b.y, ["#ffffff", "#b4b1bd"], 12, 2);
+          this.o.sound("clang");
+          return true;
+        }
         this.fell([target]);
         return false;
       }
       return alive;
     });
+    this.bullets.push(...this.born.splice(0));
     if (this.freeze > 0) this.bullets = [];
   }
 
@@ -315,17 +379,19 @@ export class Querschlaeger implements Game {
       if (m.fan > 0) m.fan--;
       if (m.ghost > 0) m.ghost--;
       if (m.big > 0) m.big--;
+      if (m.split > 0) m.split--;
+      for (let n = 0; n < 4; n++) this.fx.puff(m.x + m.face * 8, m.y, n % 2 ? "#ffe27a" : "#f7ecd9", 3, m.face * (0.4 + n * 0.3), -0.2 * n, 8 + n * 2);
       this.o.sound("shoot");
     } else {
       // Math.sqrt ist überall gleich genau, Math.hypot nicht.
       const push = Math.sqrt(input.x * input.x + input.y * input.y);
       const len = Math.max(1, push);
-      const speed = (m.boots ? 2.3 : 1.5) * (m.slow > 0 ? 0.5 : 1);
+      const speed = (m.boots ? 2.3 : 1.5) * (m.slow > 0 ? 0.5 : 1) * (this.standsIn("treibsand", m.x, m.y) ? 0.45 : 1);
       const x = clamp(m.x + (input.x / len) * speed, 14, W - 14);
       if (!this.blocked(x, m.y)) m.x = x;
       const y = clamp(m.y + (input.y / len) * speed, TOP + 10, H - 14);
       if (!this.blocked(m.x, y)) m.y = y;
-      if (push > 0.2) m.step++;
+      if (push > 0.2 && ++m.step % 9 === 0) this.fx.puff(m.x - input.x * 4, m.y + 9, this.look[2], 2, -input.x * 0.3, -0.15, 14);
     }
   }
 
@@ -337,7 +403,7 @@ export class Querschlaeger implements Game {
   }
 
   private aimBullet(m: Cowboy, owner: PlayerIndex, aim: number, side = m.face): Bullet {
-    const extra = { owner, bounces: 0, max: BOUNCES + (m.luck ? LUCK : 0), bomb: m.bomb, ghost: m.ghost > 0, big: m.big > 0 };
+    const extra = { owner, bounces: 0, max: BOUNCES + (m.luck ? LUCK : 0), bomb: m.bomb, ghost: m.ghost > 0, big: m.big > 0, split: m.split > 0 };
     if (Math.abs(aim) === 2) return { x: m.x, y: m.y + aim * 4, vx: 0, vy: (aim / 2) * SPEED, ...extra };
     return { x: m.x + side * 7, y: m.y + 1, vx: (aim ? SLANT_X : 1) * SPEED * side, vy: aim * SLANT_Y * SPEED, ...extra };
   }
@@ -361,7 +427,10 @@ export class Querschlaeger implements Game {
     for (const i of down) {
       const m = this.men[i];
       m.down = 1;
-      if (down.length === 1) this.score[(1 - i) as PlayerIndex]++;
+      if (down.length === 1) {
+        this.score[(1 - i) as PlayerIndex]++;
+        this.fx.points(this.men[1 - i]!.x, this.men[1 - i]!.y - 14, 1);
+      }
       this.fx.burst(m.x, m.y, ["#fff3c4", TEAM[i], "#c98a3c"], 18, 2);
     }
     this.men.forEach((c) => (c.aiming = false));
@@ -382,7 +451,7 @@ export class Querschlaeger implements Game {
     const near = (dx: number, dy: number) => dx * dx + dy * dy < BLAST * BLAST;
     for (const { x, y } of places) {
       this.fx.burst(x, y, ["#ffe27a", "#ff8a3c", "#d4301c", "#5b4a50"], 46, 4.2);
-      for (const n of this.obstacles) if ((n.kind === "fass" || n.kind === "pulver") && !queue.includes(n) && near(n.x + n.w / 2 - x, n.y + n.h / 2 - y)) {
+      for (const n of this.obstacles) if ((n.kind === "fass" || n.kind === "pulver" || n.kind === "schneemann") && !queue.includes(n) && near(n.x + n.w / 2 - x, n.y + n.h / 2 - y)) {
         if (n.kind === "pulver") {
           queue.push(n);
           places.push({ x: n.x + n.w / 2, y: n.y + n.h / 2 });
@@ -397,17 +466,40 @@ export class Querschlaeger implements Game {
 
   private smash(o: Obstacle): void {
     this.obstacles = this.obstacles.filter((n) => n !== o);
-    this.fx.burst(o.x + 7, o.y + 8, ["#a8602a", "#7a4219", "#d9d2c2"], 14, 1.8);
+    this.fx.burst(o.x + 7, o.y + 8, o.kind === "fass" ? ["#a8602a", "#7a4219", "#d9d2c2"] : ["#ffffff", "#c8d5e2", "#ff8a3c"], 18, 1.9, 0.06);
+    this.o.sound(o.kind === "fass" ? "crunch" : "puff");
   }
 
   private exit(from: Obstacle): Obstacle {
     return this.obstacles.find((o) => o.kind === "stollen" && o !== from) ?? from;
   }
 
+  /** Splitterkugel: aus einer werden zwei, mit festen Winkeln, damit zwei Geräte gleich rechnen. */
+  private split(b: Bullet): void {
+    b.split = false;
+    if ([...this.bullets, ...this.born].filter((n) => n.owner === b.owner).length >= MOST) return;
+    const twin = { ...b };
+    const v = Math.max(Math.abs(b.vx), Math.abs(b.vy));
+    if (b.vy === 0) {
+      b.vx = twin.vx = b.vx * SLANT_X;
+      b.vy = v * SLANT_Y;
+      twin.vy = -b.vy;
+    } else if (b.vx === 0) {
+      b.vy = twin.vy = b.vy * SLANT_Y;
+      b.vx = v * SLANT_X;
+      twin.vx = -b.vx;
+    } else {
+      twin.vx = Math.sign(b.vx) * SPEED;
+      twin.vy = 0;
+    }
+    this.born.push(twin);
+    this.fx.burst(b.x, b.y, ["#ffe27a", "#b0562a"], 8, 1.6);
+  }
+
   /** Bewegt eine Kugel um einen Schritt; false = verschwunden. real=false simuliert nur (Computerspieler). */
   private step(b: Bullet, real: boolean): boolean {
-    // Über Wasser fliegen Kugeln hinweg.
-    const inside = () => (b.ghost ? undefined : this.obstacles.find((o) => o.kind !== "teich" && b.x > o.x && b.x < o.x + o.w && b.y > o.y && b.y < o.y + o.h));
+    // Über Wasser, Geysire und Treibsand fliegen Kugeln hinweg.
+    const inside = () => (b.ghost ? undefined : this.obstacles.find((o) => o.kind !== "teich" && !FLAT.includes(o.kind) && b.x > o.x && b.x < o.x + o.w && b.y > o.y && b.y < o.y + o.h));
     const hit = (o: Obstacle | undefined) => {
       b.bounces++;
       if (o?.kind === "kristall") {
@@ -423,13 +515,14 @@ export class Querschlaeger implements Game {
         b.max = -1;
         if (real) this.fx.burst(b.x, b.y, ["#f4d06a", "#c9922a"], 10, 1.2);
       }
-      if (real && o?.kind === "fass") this.smash(o);
+      if (real && (o?.kind === "fass" || o?.kind === "schneemann")) this.smash(o);
       if (real && o?.kind === "pulver") this.explode(o);
       // Eine getroffene Kuh kehrt beleidigt um.
       if (real && o?.kind === "kuh") {
         o.vy *= -1;
         this.o.sound("moo");
       }
+      if (real && b.split && b.bounces <= b.max) this.split(b);
     };
     b.x += b.vx;
     const ox = inside();
@@ -491,8 +584,11 @@ export class Querschlaeger implements Game {
       }
       return { x: Math.abs(y) === 2 ? 0 : mind.plan.side, y: clamp(y, -1, 1), fire, analog: true };
     }
+    // Weg vom Geysir, sobald er brodelt
+    const geyser = this.tick % GEYSER > BUBBLE - 20 ? this.standsIn("geysir", me.x, me.y, 12) : undefined;
+    if (geyser) return { x: me.x < geyser.x + geyser.w / 2 ? -1 : 1, y: 0, fire: false, analog: true };
     for (const b of this.bullets) {
-      if (b.owner === player || Math.sign(me.x - b.x) !== Math.sign(b.vx)) continue;
+      if (me.pan || b.owner === player || Math.sign(me.x - b.x) !== Math.sign(b.vx)) continue;
       if (mind.seen !== b) {
         mind.seen = b;
         mind.dodge = rnd() < level.dodge;
@@ -577,23 +673,19 @@ export class Querschlaeger implements Game {
   }
 
   draw(g: CanvasRenderingContext2D): void {
-    rect(g, "#e9bd6b", 0, 0, W, H);
-    for (let i = 0; i < 60; i++) rect(g, i % 3 ? "#dba956" : "#f4d08a", (i * 83) % W, 12 + ((i * 47) % (H - 16)), i % 3 ? 5 : 3, 1);
-    rect(g, "#a8602a", 0, 0, W, 6);
-    rect(g, "#7a4219", 0, 6, W, 2);
-    for (let x = 6; x < W; x += 28) rect(g, "#7a4219", x, 0, 4, 8);
-    for (const { x } of this.obstacles.filter((o) => o.kind === "lok")) {
-      for (let y = 0; y < H; y += 10) rect(g, "#a8763a", x - 4, y, 36, 4);
-      rect(g, "#6b6474", x + 2, 0, 2, H);
-      rect(g, "#6b6474", x + 24, 0, 2, H);
-    }
+    this.ground.draw(g, this.scene, (b) => this.paintGround(b));
+    for (const o of this.obstacles) if (FLAT.includes(o.kind)) this.drawObstacle(g, o);
     if (this.crate && (this.crate.life > 120 || this.crate.life % 16 > 6)) this.drawCrate(g, this.crate);
-    for (const o of this.obstacles) this.drawObstacle(g, o);
+    for (const o of this.obstacles) {
+      if (FLAT.includes(o.kind)) continue;
+      if (o.kind !== "teich") rect(g, this.look[3], o.x + 2, o.y + o.h - 2, o.w, 4);
+      this.drawObstacle(g, o);
+    }
     // Warnlicht, solange die Lok noch oberhalb des Bildes ist
     for (const o of this.obstacles) if (o.kind === "lok" && o.y > -100 && o.y < 0 && this.tick % 20 < 10) for (const x of [o.x - 10, o.x + 33]) rect(g, "#ff3b1f", x, 10, 5, 5);
     this.men.forEach((m, i) => {
       const flip = m.face < 0;
-      rect(g, "#c99645", m.x - 6, m.y + (m.down ? 6 : 8), 13, 2);
+      rect(g, this.look[3], m.x - 6, m.y + (m.down ? 6 : 8), 13, 2);
       if (m.down) {
         FALLEN[i]!.draw(g, m.x, m.y + 3, { flip });
         HATS[i]!.draw(g, m.x + (flip ? 6 : -6), m.y - Math.sin((1 - this.freeze / 80) * Math.PI) * 26, { flip, steps: this.freeze });
@@ -607,7 +699,7 @@ export class Querschlaeger implements Game {
       const look = STAND[i]![Math.floor(m.step / 7) % 2]!;
       if (m.small) big(g, look, m.x, m.y + 8, 0.6, { flip });
       else look.draw(g, m.x, m.y, { flip });
-      const has: Record<Extra, boolean> = { stern: m.star, faecher: m.fan > 0, stiefel: m.boots, hufeisen: m.luck, colt: m.twin, dynamit: m.bomb, uhr: false, geist: m.ghost > 0, dick: m.big > 0, trank: false, wirbel: false };
+      const has: Record<Extra, boolean> = { stern: m.star, faecher: m.fan > 0, stiefel: m.boots, hufeisen: m.luck, colt: m.twin, dynamit: m.bomb, uhr: false, geist: m.ghost > 0, dick: m.big > 0, trank: false, wirbel: false, splitter: m.split > 0, pfanne: m.pan };
       const own = EXTRAS.filter((e) => has[e]);
       // Gebremst: Schneckenspur aus Punkten unter den Füßen
       if (m.slow > 0) for (let n = 0; n < 3; n++) if ((this.tick >> 3) % 4 > n) rect(g, "#7a4ab0", m.x - 7 + n * 6, m.y + 11, 3, 3);
@@ -618,6 +710,8 @@ export class Querschlaeger implements Game {
         rect(g, "#2a1420", b.x - 5, b.y - 4, 10, 8);
         rect(g, "#2a1420", b.x - 4, b.y - 5, 8, 10);
       }
+      rect(g, this.look[3], b.x - 2, b.y + 8, 5, 2);
+      if (b.split) for (const d of [-5, 4]) rect(g, "#ff8a3c", b.x - 1, b.y + d, 2, 2);
       // Geisterkugeln flackern
       if (!b.ghost || this.tick % 4 < 3) drawShot(g, b);
       if (b.ghost) rect(g, "#e4fbff", b.x - b.vx * 3 - 1, b.y - b.vy * 3 - 1, 3, 3);
@@ -635,13 +729,89 @@ export class Querschlaeger implements Game {
       for (const y of [50, 68]) rect(g, "#5a3015", W / 2 - 4, y, 8, 8);
     }
     this.fx.draw(g);
+    // Schneeflocken und Glühwürmchen
+    const { look } = SCENES[this.scene]!;
+    if (look === "schnee") for (let i = 0; i < 34; i++) rect(g, "#ffffff", (i * 57 + Math.sin(this.tick / 40 + i) * 9 + this.tick / 5) % W, (i * 41 + this.tick * (0.4 + (i % 3) * 0.2)) % H, 2, 2);
+    if (look === "nacht") for (let i = 0; i < 7; i++) if ((this.tick + i * 31) % 90 < 55) rect(g, "#ffe27a", 30 + i * 41 + Math.sin(this.tick / 50 + i * 2) * 14, 40 + ((i * 67) % 160) + Math.cos(this.tick / 37 + i) * 10, 2, 2);
+  }
+
+  private get look(): (typeof LOOKS)[Look] {
+    return LOOKS[SCENES[this.scene]!.look ?? "sand"];
+  }
+
+  /** Boden, Zaun und Schienen; ändern sich nur mit dem Schauplatz. */
+  private paintGround(g: CanvasRenderingContext2D): void {
+    const look = SCENES[this.scene]!.look ?? "sand";
+    const [ground, dark, light, shadow] = LOOKS[look];
+    rect(g, ground, 0, 0, W, H);
+    if (look === "dielen") {
+      for (let y = 8; y < H; y += 15) {
+        rect(g, dark, 0, y, W, 1);
+        rect(g, light, 0, y + 1, W, 1);
+        for (let x = (y * 7) % 60; x < W; x += 76) {
+          rect(g, dark, x, y, 1, 15);
+          for (const d of [-4, 4]) rect(g, shadow, x + d, y + 7, 1, 1);
+        }
+      }
+    } else {
+      // Sanfte Bodenwellen, dann Steinchen und Halme
+      for (let i = 0; i < 14; i++) {
+        const [x, y, w] = [(i * 131) % W, 18 + ((i * 67) % (H - 30)), 34 + ((i * 13) % 40)];
+        rect(g, dark, x - w / 2, y, w, 3);
+        rect(g, dark, x - w / 2 + 6, y - 2, w - 14, 2);
+        rect(g, light, x - w / 2 + 8, y - 3, w - 20, 1);
+      }
+      for (let i = 0; i < 60; i++) rect(g, i % 3 ? dark : light, (i * 83) % W, 12 + ((i * 47) % (H - 16)), i % 3 ? 5 : 3, 1);
+      for (let i = 0; i < 16; i++) {
+        const [x, y] = [(i * 107 + 22) % W, 20 + ((i * 59) % (H - 34))];
+        if (look === "hoehle" || look === "glut" || i % 3 === 0) {
+          rect(g, shadow, x, y + 2, 5, 2);
+          rect(g, look === "schnee" ? "#ffffff" : light, x, y, 4, 3);
+        } else for (const [dx, h] of [[0, 4], [2, 6], [4, 3]] as const) rect(g, look === "schnee" ? "#8fa79a" : look === "nacht" ? "#54705f" : "#7a8f3e", x + dx, y + 5 - h, 1, h);
+      }
+      if (look === "wiese") for (let i = 0; i < 22; i++) {
+        const [x, y] = [(i * 61 + 9) % W, 16 + ((i * 37) % (H - 24))];
+        rect(g, i % 2 ? "#fffdf0" : "#f08a78", x - 1, y, 3, 1);
+        rect(g, i % 2 ? "#fffdf0" : "#f08a78", x, y - 1, 1, 3);
+        rect(g, "#ffd23c", x, y, 1, 1);
+      }
+      // Ein Kuhschädel bleicht in der Wüste vor sich hin
+      if (look === "sand" || look === "glut") {
+        rect(g, "#fff8e4", 24, 206, 7, 6);
+        rect(g, "#fff8e4", 26, 212, 3, 4);
+        for (const x of [21, 31]) rect(g, "#fff8e4", x, 204, 3, 2);
+        for (const x of [25, 29]) rect(g, "#5a3015", x, 208, 1, 2);
+      }
+    }
+    // Zaun, im Winter mit Schneehaube
+    rect(g, "#a8602a", 0, 0, W, 6);
+    rect(g, "#c98044", 0, 1, W, 1);
+    rect(g, "#7a4219", 0, 6, W, 2);
+    rect(g, shadow, 0, 8, W, 2);
+    for (let x = 6; x < W; x += 28) rect(g, "#7a4219", x, 0, 4, 8);
+    if (look === "schnee") for (let x = 0; x < W; x += 9) rect(g, "#ffffff", x, 0, 9, 2 + ((x * 7) % 3));
+    for (const { x } of this.obstacles.filter((o) => o.kind === "lok")) {
+      rect(g, dark, x - 7, 0, 42, H);
+      for (let y = 0; y < H; y += 10) {
+        rect(g, "#7a4f28", x - 4, y + 1, 36, 4);
+        rect(g, "#a8763a", x - 4, y, 36, 3);
+      }
+      for (const dx of [2, 24]) {
+        rect(g, "#6b6474", x + dx, 0, 2, H);
+        rect(g, "#b4b1bd", x + dx, 0, 1, H);
+      }
+    }
   }
 
   private drawCrate(g: CanvasRenderingContext2D, c: { x: number; y: number; extra: Extra }): void {
-    rect(g, "#c99645", c.x - 8, c.y + 7, 17, 3);
-    rect(g, "#5a3015", c.x - 8, c.y - 8, 16, 16);
-    rect(g, "#fff3c4", c.x - 7, c.y - 7, 14, 14);
-    ICONS[c.extra].draw(g, c.x, c.y);
+    const y = c.y - (this.tick % 50 < 25 ? 1 : 0);
+    rect(g, this.look[3], c.x - 8, c.y + 7, 17, 3);
+    rect(g, "#5a3015", c.x - 8, y - 8, 16, 16);
+    rect(g, "#fff3c4", c.x - 7, y - 7, 14, 14);
+    ICONS[c.extra].draw(g, c.x, y);
+    // Ein Glanz wandert über die Kiste
+    const shine = this.tick % 90;
+    if (shine < 14) rect(g, "#ffffff", c.x - 7 + shine, y - 7, 1, 14);
   }
 
   private drawObstacle(g: CanvasRenderingContext2D, o: Obstacle): void {
@@ -670,7 +840,7 @@ export class Querschlaeger implements Game {
       }
       rect(g, "#e59c6c", x, y, w, 1);
     } else if (o.kind === "tisch") {
-      rect(g, "#c99645", x + 1, y + h - 1, w - 2, 3);
+      rect(g, this.look[3], x + 1, y + h - 1, w - 2, 3);
       rect(g, "#6e3c1c", x + 3, y, w - 6, h);
       rect(g, "#6e3c1c", x, y + 3, w, h - 6);
       rect(g, "#a8602a", x + 3, y, w - 6, h - 4);
@@ -702,8 +872,47 @@ export class Querschlaeger implements Game {
       rect(g, "#3f9fc0", x + 9, y, w - 18, h);
       rect(g, "#3f9fc0", x, y + 9, w, h - 18);
       for (let i = 0; i < 9; i++) rect(g, "#a8ecec", x + 6 + ((i * 23 + Math.floor(this.tick / 12)) % (w - 20)), y + 12 + ((i * 17) % (h - 24)), 8, 1);
+    } else if (o.kind === "geysir") {
+      const at = this.tick % GEYSER;
+      const heat = at > BUBBLE;
+      rect(g, "#8f5a48", x + 3, y, w - 6, h);
+      rect(g, "#8f5a48", x, y + 3, w, h - 6);
+      rect(g, "#e8d9c0", x + 4, y + 2, w - 8, h - 4);
+      rect(g, "#e8d9c0", x + 2, y + 4, w - 4, h - 8);
+      rect(g, heat && this.tick % 12 < 6 ? "#e4fbff" : "#3f9fc0", x + 5, y + 4, w - 10, h - 8);
+      rect(g, "#1f5f80", x + w / 2 - 3, y + h / 2 - 2, 6, 4);
+      if (at >= ERUPT) {
+        const tall = Math.min(46, (at - ERUPT) * 6, (GEYSER - at) * 5);
+        rect(g, "#a8ecec", x + w / 2 - 5, y + h / 2 - tall, 10, tall);
+        rect(g, "#ffffff", x + w / 2 - 2 + (this.tick % 4 < 2 ? 1 : -1), y + h / 2 - tall - 3, 4, tall + 3);
+        rect(g, "#e4fbff", x + w / 2 - 9, y + h / 2 - tall - 2, 18, 5);
+      }
+    } else if (o.kind === "treibsand") {
+      rect(g, "#c08f45", x + 8, y, w - 16, h);
+      rect(g, "#c08f45", x, y + 8, w, h - 16);
+      // Ringe ziehen sich langsam zur Mitte zusammen
+      for (let n = 0; n < 4; n++) {
+        const f = 1 - ((this.tick / 160 + n / 4) % 1);
+        const rw = (w - 14) * f;
+        const rh = (h - 14) * f;
+        for (const s of [-1, 1]) {
+          rect(g, "#a87832", x + w / 2 - rw / 2 + 3, y + h / 2 + (s * rh) / 2, rw - 6, 2);
+          rect(g, "#a87832", x + w / 2 + (s * rw) / 2 - 1, y + h / 2 - rh / 2 + 3, 2, rh - 6);
+        }
+      }
+    } else if (o.kind === "schneemann") {
+      rect(g, "#b7c7d6", x + 1, y + 11, 12, 9);
+      rect(g, "#ffffff", x + 2, y + 10, 9, 9);
+      rect(g, "#b7c7d6", x + 3, y + 4, 8, 7);
+      rect(g, "#ffffff", x + 3, y + 4, 7, 6);
+      rect(g, "#2a2433", x + 4, y, 6, 3);
+      rect(g, "#2a2433", x + 2, y + 3, 10, 1);
+      for (const ex of [5, 8]) rect(g, "#2a1420", x + ex, y + 5, 1, 2);
+      rect(g, "#ff8a3c", x + 6, y + 7, 4, 1);
+      rect(g, "#d4301c", x + 3, y + 9, 8, 2);
+      for (const by of [13, 16]) rect(g, "#2a1420", x + 6, y + by, 1, 1);
     } else if (o.kind === "heu") {
-      rect(g, "#c99645", x + 1, y + h - 1, w - 2, 3);
+      rect(g, this.look[3], x + 1, y + h - 1, w - 2, 3);
       rect(g, "#c9922a", x + 2, y, w - 4, h);
       rect(g, "#c9922a", x, y + 3, w, h - 6);
       rect(g, "#f4d06a", x + 2, y + 1, w - 4, h - 5);
@@ -717,7 +926,7 @@ export class Querschlaeger implements Game {
       rect(g, "#1c1030", x + 3, y + 4, w - 6, h - 8);
       for (let i = 0; i < 4; i++) rect(g, i % 2 ? "#8a5ae0" : "#5ac8e0", x + 4 + ((i * 5) % (w - 9)), y + 5 + ((i * 11 + Math.floor(this.tick / 4)) % (h - 12)), 2, 2);
     } else if (o.kind === "grab") {
-      rect(g, "#c99645", x - 1, y + h - 2, w + 2, 3);
+      rect(g, this.look[3], x - 1, y + h - 2, w + 2, 3);
       rect(g, "#8a8794", x, y + 3, w, h - 3);
       rect(g, "#8a8794", x + 2, y, w - 4, 3);
       rect(g, "#b4b1bd", x + 1, y + 2, 2, h - 5);

@@ -344,8 +344,9 @@ for (const item of GAMES) {
     choose(item);
     history.replaceState(history.state, "", gameUrl(item));
     document.title = `${item.name} – Flimmerknuff`;
-    // Am Handy liegen die Startknöpfe sonst unter dem Bildrand.
-    if ($(".info").getBoundingClientRect().bottom > innerHeight) $(".info .row").scrollIntoView({ block: "center", behavior: calm.matches ? "auto" : "smooth" });
+    // Die Startknöpfe sollen nach der Wahl immer zu sehen sein.
+    const { top, bottom } = $(".start .row").getBoundingClientRect();
+    if (top < 0 || bottom > innerHeight) $(".start").scrollIntoView({ block: "start", behavior: calm.matches ? "auto" : "smooth" });
   });
   const picture = document.createElement("canvas");
   picture.width = 120;
