@@ -1,3 +1,5 @@
+import { H, W } from "./game";
+
 /** Pixelgrafik: Sprites als Textzeilen, ein Zeichen pro Pixel, Punkt = durchsichtig. */
 export type Colors = Record<string, string>;
 
@@ -93,6 +95,27 @@ export function drawShot(g: CanvasRenderingContext2D, b: { x: number; y: number;
 }
 
 /** Kurzlebige Teilchen, nur Dekoration. */
+/** Bild, das über viele Schritte gleich bleibt: wird nur neu gemalt, wenn sich key ändert. */
+export class Backdrop {
+  private canvas: HTMLCanvasElement | null = null;
+  private key: unknown;
+  draw(g: CanvasRenderingContext2D, key: unknown, paint: (g: CanvasRenderingContext2D) => void): void {
+    if (!this.canvas) {
+      this.canvas = document.createElement("canvas");
+      this.canvas.width = W;
+      this.canvas.height = H;
+    } else if (key === this.key) {
+      g.drawImage(this.canvas, 0, 0);
+      return;
+    }
+    this.key = key;
+    const own = this.canvas.getContext("2d")!;
+    own.clearRect(0, 0, W, H);
+    paint(own);
+    g.drawImage(this.canvas, 0, 0);
+  }
+}
+
 export class Particles {
   private list: { x: number; y: number; vx: number; vy: number; life: number; color: string }[] = [];
   burst(x: number, y: number, colors: readonly string[], count = 12, speed = 1.6): void {

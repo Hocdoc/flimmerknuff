@@ -1,6 +1,6 @@
 import { clamp, duelResult, H, W, type Game, type GameOptions, type GameResult, type Hud, type PlayerIndex, type PlayerInput } from "../game";
 import { big, hop, sky } from "../finale";
-import { drawNumber, mirror, Particles, rect, Sprite, TEAM } from "../gfx";
+import { Backdrop, drawNumber, mirror, Particles, rect, Sprite, TEAM } from "../gfx";
 
 export const GOAL = 3;
 export const HP = 3;
@@ -66,6 +66,8 @@ export class Knoedelkanone implements Game {
   private ready = false;
   private tick = 0;
   private fx = new Particles();
+  private mountains = new Backdrop();
+  private soil = new Backdrop();
   private plan: { angle: number; charge: number } | null = null;
   private tries = [0, 0];
 
@@ -288,22 +290,32 @@ export class Knoedelkanone implements Game {
     for (let i = 0; i < 14; i++) rect(g, i % 2 ? "#8a8794" : "#6b6474", x - 34 + ((i * 23) % 68), 210 + ((i * 7) % 12), 8, 6);
   }
 
-  draw(g: CanvasRenderingContext2D): void {
-    sky(g, ["#5a9ac8", "#74aed2", "#92c2dc", "#b4d6e2", "#d6e8e0"], 200);
-    for (const [x, h] of [[20, 60], [90, 100], [150, 74], [236, 112], [310, 80]] as const) for (let k = 0; k < h; k += 4) rect(g, k > h - 20 ? "#eef4f8" : "#9ab0c8", x - (h - k) * 0.7, 200 - k, (h - k) * 1.4, 4);
-    rect(g, "#9ab0c8", 0, 200, W, H - 200);
-    // Wolken ziehen mit dem Wind.
-    for (let i = 0; i < 4; i++) {
-      const x = ((((i * 97 + this.tick * this.wind * 40) % (W + 60)) + W + 60) % (W + 60)) - 40;
-      rect(g, "#ffffff", x, 22 + i * 13, 34, 6);
-      rect(g, "#ffffff", x + 7, 18 + i * 13, 18, 5);
-    }
+  /** Berg und Wiese; neu gemalt, wenn ein Knödel ein Loch reißt. */
+  private paintSoil(g: CanvasRenderingContext2D): void {
     this.ground.forEach((y, x) => {
       rect(g, "#7a5a3a", x, y, 1, H - y);
       rect(g, "#6fa84e", x, y, 1, 5);
       rect(g, "#8cc466", x, y, 1, 2);
       if ((x * 7) % 11 < 2) rect(g, "#64482c", x, y + 12 + ((x * 13) % 40), 2, 3);
     });
+  }
+
+  /** Himmel und ferne Berge. */
+  private paintMountains(g: CanvasRenderingContext2D): void {
+    sky(g, ["#5a9ac8", "#74aed2", "#92c2dc", "#b4d6e2", "#d6e8e0"], 200);
+    for (const [x, h] of [[20, 60], [90, 100], [150, 74], [236, 112], [310, 80]] as const) for (let k = 0; k < h; k += 4) rect(g, k > h - 20 ? "#eef4f8" : "#9ab0c8", x - (h - k) * 0.7, 200 - k, (h - k) * 1.4, 4);
+    rect(g, "#9ab0c8", 0, 200, W, H - 200);
+  }
+
+  draw(g: CanvasRenderingContext2D): void {
+    this.mountains.draw(g, 0, (b) => this.paintMountains(b));
+    // Wolken ziehen mit dem Wind.
+    for (let i = 0; i < 4; i++) {
+      const x = ((((i * 97 + this.tick * this.wind * 40) % (W + 60)) + W + 60) % (W + 60)) - 40;
+      rect(g, "#ffffff", x, 22 + i * 13, 34, 6);
+      rect(g, "#ffffff", x + 7, 18 + i * 13, 18, 5);
+    }
+    this.soil.draw(g, this.ground.join(), (b) => this.paintSoil(b));
     this.castles.forEach((c, i) => {
       const dir = i ? -1 : 1;
       if (c.hp <= 0) {

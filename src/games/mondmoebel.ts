@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { clamp, H, W, type Game, type GameOptions, type GameResult, type Hud, type PlayerIndex, type PlayerInput } from "../game";
 import { big } from "../finale";
-import { Particles, rect, Sprite, TEAM } from "../gfx";
+import { Backdrop, Particles, rect, Sprite, TEAM } from "../gfx";
 
 /** Je Schwierigkeit: Schwerkraft, Sprit und höchstes Tempo beim Aufsetzen. */
 const LEVELS = [
@@ -77,6 +77,7 @@ export class Mondmoebel implements Game {
   private done = 0;
   private tick = 0;
   private fx = new Particles();
+  private backdrop = new Backdrop();
 
   constructor(private o: GameOptions) {
     this.lives = [3, o.players === 2 ? 3 : 0];
@@ -316,7 +317,8 @@ export class Mondmoebel implements Game {
       });
   }
 
-  draw(g: CanvasRenderingContext2D): void {
+  /** Himmel, Erde und Mondboden ändern sich nur mit dem Level. */
+  private paintBackdrop(g: CanvasRenderingContext2D): void {
     rect(g, "#1b1836", 0, 0, W, H);
     for (let i = 0; i < 70; i++) rect(g, i % 4 ? "#6d679a" : "#fffdf0", (i * 83 + 11) % W, (i * 59) % 170, i % 9 ? 1 : 2, i % 9 ? 1 : 2);
     this.drawEarth(g, 268, 52);
@@ -331,6 +333,10 @@ export class Mondmoebel implements Game {
       rect(g, "#736c86", x, y, 9, 2);
       rect(g, "#c4bdd2", x + 1, y + 2, 7, 1);
     }
+  }
+
+  draw(g: CanvasRenderingContext2D): void {
+    this.backdrop.draw(g, this.ground, (b) => this.paintBackdrop(b));
     for (const p of this.pads) this.drawPad(g, p);
     for (const r of this.rocks) {
       for (let n = 1; n < 5; n++) rect(g, n < 3 ? "#f0a030" : "#a2502c", r.x - r.vx * n * 6 - 1, r.y - r.vy * n * 6 - 1, 3, 3);

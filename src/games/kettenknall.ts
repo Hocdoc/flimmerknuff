@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { angleTo, clamp, duelResult, H, W, type Game, type GameOptions, type GameResult, type Hud, type PlayerIndex, type PlayerInput } from "../game";
 import { big, grow, smoke } from "../finale";
-import { drawShot, Particles, rect, Sprite, TEAM } from "../gfx";
+import { Backdrop, drawShot, Particles, rect, Sprite, TEAM } from "../gfx";
 
 /** Spielzeit in Schritten: 2 Minuten 16 Sekunden. */
 export const MATCH = 136 * 60;
@@ -105,6 +105,8 @@ export class Kettenknall implements Game {
   private freeze = 0;
   private tick = 0;
   private fx = new Particles();
+  private walls = new Backdrop();
+  private bushes = new Backdrop();
   private brain = [0, 1].map(() => ({ wait: 50, misses: 0, seen: null as Extra | null, greedy: false }));
 
   constructor(private o: GameOptions) {
@@ -467,7 +469,8 @@ export class Kettenknall implements Game {
     big(g, TANKS[winner]!, x, y + 28, 4, { steps: Math.round((heading / (2 * Math.PI)) * 32) });
   }
 
-  draw(g: CanvasRenderingContext2D): void {
+  /** Boden und Mauern; neu gemalt, wenn eine Mauer bricht. */
+  private paintWalls(g: CanvasRenderingContext2D): void {
     rect(g, "#a9c9ad", 0, 0, W, H);
     for (let i = 0; i < 50; i++) rect(g, "#98bb9d", (i * 71) % W, (i * 53) % H, 6, 2);
     this.grid.forEach((row, y) =>
@@ -475,11 +478,7 @@ export class Kettenknall implements Game {
         if (c === "." || c === "b") return;
         const px = x * CELL;
         const py = y * CELL;
-        if (c === "~") {
-          rect(g, "#3f8fb0", px, py, CELL, CELL);
-          for (let i = 0; i < 2; i++) rect(g, "#8fd0e0", px + ((i * 11 + x * 5 + Math.floor(this.tick / 14)) % 14), py + 4 + i * 9, 6, 1);
-          return;
-        }
+        if (c === "~") return rect(g, "#3f8fb0", px, py, CELL, CELL);
         if (c === "x") {
           rect(g, "#a8562a", px, py, CELL, CELL);
           for (let i = 0; i < 4; i++) for (const bx of i % 2 ? [0, 6, 16] : [0, 11]) rect(g, "#d98a52", px + bx, py + i * 5, i % 2 ? (bx === 6 ? 9 : bx ? 4 : 5) : bx ? 9 : 10, 4);
@@ -491,6 +490,30 @@ export class Kettenknall implements Game {
         rect(g, "#a06a78", px, py + 10, 4, 8);
         rect(g, "#a06a78", px + 6, py + 10, 9, 8);
         rect(g, "#a06a78", px + 17, py + 10, 3, 8);
+      }),
+    );
+  }
+
+  /** Büsche liegen über den Panzern, brauchen also ein eigenes Bild. */
+  private paintBushes(g: CanvasRenderingContext2D): void {
+    this.grid.forEach((row, y) =>
+      row.forEach((c, x) => {
+        if (c !== "b") return;
+        const px = x * CELL;
+        const py = y * CELL;
+        rect(g, "#2f7d4a", px + 1, py, CELL - 2, CELL);
+        rect(g, "#2f7d4a", px, py + 2, CELL, CELL - 4);
+        for (let i = 0; i < 6; i++) rect(g, i % 2 ? "#66b765" : "#4a9a58", px + 2 + ((i * 7) % 14), py + 2 + ((i * 5) % 14), 4, 3);
+      }),
+    );
+  }
+
+  draw(g: CanvasRenderingContext2D): void {
+    this.walls.draw(g, this.grid.join(), (b) => this.paintWalls(b));
+    // Wellen bewegen sich ständig.
+    this.grid.forEach((row, y) =>
+      row.forEach((c, x) => {
+        if (c === "~") for (let i = 0; i < 2; i++) rect(g, "#8fd0e0", x * CELL + ((i * 11 + x * 5 + Math.floor(this.tick / 14)) % 14), y * CELL + 4 + i * 9, 6, 1);
       }),
     );
     for (const m of this.mines) {
@@ -518,16 +541,7 @@ export class Kettenknall implements Game {
       drawShot(g, s);
     }
     // Büsche zuletzt: Sie verdecken, wer darin steht.
-    this.grid.forEach((row, y) =>
-      row.forEach((c, x) => {
-        if (c !== "b") return;
-        const px = x * CELL;
-        const py = y * CELL;
-        rect(g, "#2f7d4a", px + 1, py, CELL - 2, CELL);
-        rect(g, "#2f7d4a", px, py + 2, CELL, CELL - 4);
-        for (let i = 0; i < 6; i++) rect(g, i % 2 ? "#66b765" : "#4a9a58", px + 2 + ((i * 7) % 14), py + 2 + ((i * 5) % 14), 4, 3);
-      }),
-    );
+    this.bushes.draw(g, this.grid.join(), (b) => this.paintBushes(b));
     this.fx.draw(g);
   }
 }

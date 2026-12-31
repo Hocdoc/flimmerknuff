@@ -366,11 +366,16 @@ function drawLabels(): void {
   full.width = W;
   full.height = H;
   const f = full.getContext("2d")!;
-  for (const item of GAMES) {
+  // Eines nach dem anderen, damit die Seite dazwischen auf Eingaben reagiert.
+  const next = (n: number) => {
+    const item = GAMES[n];
+    if (!item) return;
     item.create({ skill: 1, players: 2, sound: () => {}, random: Math.random }).draw(f);
     const [x, y] = crop[item.id];
     $<HTMLCanvasElement>(`.cart.${item.id} canvas`).getContext("2d")!.drawImage(full, x, y, 120, 52, 0, 0, 120, 52);
-  }
+    setTimeout(next, 0, n + 1);
+  };
+  setTimeout(next, 0, 0);
 }
 
 function toggle(button: HTMLElement, on: boolean): void {
@@ -547,3 +552,6 @@ requestAnimationFrame((t) => {
   last = t;
   frame(t);
 });
+// Ab dem zweiten Besuch läuft alles auch ohne Internet.
+if (import.meta.env.PROD && "serviceWorker" in navigator)
+  addEventListener("load", () => navigator.serviceWorker.register(new URL("sw.js", root)).catch(() => {})); // ohne geht es auch, nur nicht offline

@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { angleTo, clamp, duelResult, H, W, type Game, type GameOptions, type GameResult, type Hud, type PlayerIndex, type PlayerInput } from "../game";
 import { big, hop, smoke } from "../finale";
-import { drawNumber, Particles, rect, Sprite, TEAM } from "../gfx";
+import { Backdrop, drawNumber, Particles, rect, Sprite, TEAM } from "../gfx";
 
 export const GOAL = 3;
 export const LAPS = 4;
@@ -77,9 +77,9 @@ export class Rasenrowdys implements Game {
   private ready = READY;
   private over = 0;
   private tick = 0;
-  private lawn: HTMLCanvasElement | null = null;
   private marks: Spot[] = [];
   private fx = new Particles();
+  private backdrop = new Backdrop();
   private sway = [0, 0];
 
   constructor(private o: GameOptions) {
@@ -103,7 +103,6 @@ export class Rasenrowdys implements Game {
     if (!this.unseen.length) this.unseen = TRACKS.map((_, i) => i).filter((i) => i !== this.track);
     this.track = this.unseen.splice(this.track < 0 ? 0 : Math.floor(this.o.random() * this.unseen.length), 1)[0]!;
     this.line = smooth(TRACKS[this.track]!.points);
-    this.lawn = null;
     this.marks = [];
     this.mowers = [this.mower(0), this.mower(1)];
     const spot = (from: number) => {
@@ -298,11 +297,7 @@ export class Rasenrowdys implements Game {
   }
 
   /** Rasen und Bahn ändern sich im Rennen nicht: einmal malen, dann nur kopieren. */
-  private paintLawn(): HTMLCanvasElement {
-    const c = document.createElement("canvas");
-    c.width = W;
-    c.height = H;
-    const g = c.getContext("2d")!;
+  private paintLawn(g: CanvasRenderingContext2D): void {
     rect(g, "#4f8a3a", 0, 0, W, H);
     for (let i = 0; i < 700; i++) rect(g, i % 2 ? "#6aa84a" : "#3f7530", (i * 83) % W, (i * 47 + Math.floor(i / 7)) % H, 1, 4);
     const band = (color: string, r: number) => this.line.forEach((p) => {
@@ -337,12 +332,10 @@ export class Rasenrowdys implements Game {
         rect(g, ["#ff7a9a", "#ffe27a", "#ffffff"][i % 3]!, x - 1, y - 2, 3, 3);
       }
     }
-    return c;
   }
 
   draw(g: CanvasRenderingContext2D): void {
-    this.lawn ??= this.paintLawn();
-    g.drawImage(this.lawn, 0, 0);
+    this.backdrop.draw(g, this.track, (b) => this.paintLawn(b));
     for (const m of this.marks) rect(g, "#86b052", m.x - 1, m.y - 1, 3, 3);
     for (const p of this.puddles) {
       rect(g, "#2a2433", p.x - 7, p.y - 3, 14, 7);

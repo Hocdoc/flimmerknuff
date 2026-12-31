@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { type Game, type GameOptions, type GameResult, type Hud, type PlayerIndex, type PlayerInput } from "../game";
 import { big, smoke } from "../finale";
-import { mirror, Particles, rect, Sprite } from "../gfx";
+import { Backdrop, mirror, Particles, rect, Sprite } from "../gfx";
 
 const CELL = 16;
 export const COLS = 19;
@@ -97,6 +97,7 @@ export class Maehdrama implements Game {
   private caught = 0;
   private tick = 0;
   private fx = new Particles();
+  private backdrop = new Backdrop();
 
   constructor(private o: GameOptions) {
     this.lives = [3, o.players === 2 ? 3 : 0];
@@ -360,7 +361,8 @@ export class Maehdrama implements Game {
     }
   }
 
-  draw(g: CanvasRenderingContext2D): void {
+  /** Hecken und Gras; neu gemalt, sobald ein Halm fällt. */
+  private paintBackdrop(g: CanvasRenderingContext2D): void {
     rect(g, "#2f6b3c", 0, 0, 320, 240);
     for (let y = 0; y < ROWS; y++)
       for (let x = 0; x < COLS; x++) {
@@ -383,6 +385,10 @@ export class Maehdrama implements Game {
           }
         }
       }
+  }
+
+  draw(g: CanvasRenderingContext2D): void {
+    this.backdrop.draw(g, this.grass.join(), (b) => this.paintBackdrop(b));
     this.mound(g, OX + (HOLE.x + 0.5) * CELL, (HOLE.y + 0.5) * CELL, true);
     for (const c of this.cans) CAN.draw(g, OX + (c.x + 0.5) * CELL, (c.y + 0.5) * CELL);
     for (const m of this.moles) {

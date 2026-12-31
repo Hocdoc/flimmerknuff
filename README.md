@@ -30,6 +30,7 @@ pnpm install
 pnpm dev      # öffnen: die angezeigte Adresse
 pnpm test     # Spielregeln, Computerspieler gegeneinander
 pnpm build    # fertige Seite in dist/, läuft in jedem Verzeichnis eines Webservers
+pnpm test:browser   # prüft dist/ in Chrome: Knöpfe in vier Bildschirmgrößen, Betrieb ohne Internet
 ```
 
 ## Aufbau
@@ -38,6 +39,7 @@ pnpm build    # fertige Seite in dist/, läuft in jedem Verzeichnis eines Webser
 - `src/game.ts`: gemeinsame Schnittstelle. Ein Spiel rechnet 60 Schritte pro Sekunde auf 320 × 240 Pixeln.
 - `src/input.ts`: Tastatur, Gamepad und Touch. `src/gfx.ts`: Sprites als Text. `src/sound.ts`: erzeugte Töne.
 - `src/music.ts`: ein eigenes Stück je Spiel, notiert als Text, im Klang alter Soundchips.
+- `src/sw.js`: speichert die Seite beim ersten Besuch, danach läuft sie ohne Internet und lässt sich als App installieren.
 
 ## Rechte
 

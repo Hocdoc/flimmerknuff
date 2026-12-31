@@ -1,3 +1,6 @@
+/// <reference types="node" />
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { defineConfig, type Plugin } from "vite";
 import { GAMES, type GameInfo } from "./src/games";
 
@@ -42,5 +45,27 @@ function gamePages(): Plugin {
   };
 }
 
+/** Dateien aus public/, die offline gebraucht werden. Die großen Vorschaubilder für Links gehören nicht dazu. */
+const PUBLIC = ["icon.svg", "icon-192.png", "manifest.webmanifest", "schriften-lizenzen.txt"];
+
+/** Schreibt sw.js mit der Liste aller Dateien; jede Änderung ergibt eine neue Version. */
+function offline(): Plugin {
+  return {
+    name: "offline",
+    enforce: "post",
+    generateBundle: {
+      order: "post",
+      handler(_, bundle) {
+        const hash = createHash("sha256");
+        const source = readFileSync("src/sw.js", "utf8");
+        for (const [name, file] of Object.entries(bundle)) hash.update(name).update(file.type === "asset" ? file.source : file.code);
+        for (const name of PUBLIC) hash.update(readFileSync(`public/${name}`));
+        const files = [...Object.keys(bundle).map((name) => `./${name.replace(/index\.html$/, "")}`), ...PUBLIC.map((name) => `./${name}`)];
+        this.emitFile({ type: "asset", fileName: "sw.js", source: source.replace("__FILES__", JSON.stringify(files)).replace("__VERSION__", JSON.stringify(hash.update(source).digest("hex").slice(0, 12))) });
+      },
+    },
+  };
+}
+
 // Relative Pfade: der Build läuft in jedem Unterverzeichnis.
-export default defineConfig({ base: "./", plugins: [gamePages()] });
+export default defineConfig({ base: "./", plugins: [gamePages(), offline()] });

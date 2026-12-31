@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { clamp, duelResult, H, W, type Game, type GameOptions, type GameResult, type Hud, type PlayerIndex, type PlayerInput } from "../game";
 import { big, grow, hop, sky } from "../finale";
-import { Particles, rect, Sprite, TEAM } from "../gfx";
+import { Backdrop, Particles, rect, Sprite, TEAM } from "../gfx";
 
 /** Gewonnene Runden bis zum Sieg. */
 export const GOAL = 5;
@@ -116,6 +116,7 @@ export class Rutschruepel implements Game {
   private pause = 0;
   private tick = 0;
   private fx = new Particles();
+  private ice = new Backdrop();
   private brain = [this.freshMind(), this.freshMind()];
 
   constructor(private o: GameOptions) {
@@ -385,7 +386,9 @@ export class Rutschruepel implements Game {
       const drift = Math.round(Math.sin(this.tick / 50 + i) * 3);
       rect(g, i % 3 ? "#2c86a8" : "#4fa3c0", ((i * 71) % W) + drift, (i * 47) % H, 10, 1);
     }
-    this.drawFloe(g);
+    // Nur neu malen, wenn ein Feld dünner wird oder schmilzt.
+    const state = this.melt.map((m) => (m <= this.time ? 0 : m - this.time < WARN / 3 ? 1 : m - this.time < WARN ? 2 : 3)).join("");
+    this.ice.draw(g, state, (f) => this.drawFloe(f));
     // Wer weiter unten steht, verdeckt den anderen.
     const order = ([0, 1] as const).toSorted((a, b) => this.penguins[a].y - this.penguins[b].y);
     for (const i of order) this.drawPenguin(g, this.penguins[i], i);

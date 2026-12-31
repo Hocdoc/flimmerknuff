@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { H, pointsResult, W, type Game, type GameOptions, type GameResult, type Hud, type PlayerIndex, type PlayerInput } from "../game";
 import { big, hop } from "../finale";
-import { mirror, Particles, rect, Sprite, TEAM } from "../gfx";
+import { Backdrop, mirror, Particles, rect, Sprite, TEAM } from "../gfx";
 
 const CELL = 20;
 export const ROWS = 12;
@@ -71,6 +71,7 @@ export class Kroetenwanderung implements Game {
   private offsets = LANES.map((l) => l.row * 37);
   private bonus = [EXTRA_LIFE, EXTRA_LIFE];
   private fx = new Particles();
+  private backdrop = new Backdrop();
   /** Wann der Computer das nächste Mal nachdenkt. */
   private brain = [0, 0];
 
@@ -338,24 +339,31 @@ export class Kroetenwanderung implements Game {
     }
   }
 
-  draw(g: CanvasRenderingContext2D): void {
+  /** Schilf, Teiche, Bach, Wiese und Straße ohne alles, was sich bewegt. */
+  private paintBackdrop(g: CanvasRenderingContext2D): void {
     rect(g, "#4a8a3a", 0, 0, W, CELL);
     for (let x = 0; x < W; x += 7) rect(g, x % 2 ? "#6fa84e" : "#3a7030", x, 0, 3, 14 + (x % 5));
-    PONDS.forEach((x, k) => {
+    PONDS.forEach((x) => {
       rect(g, "#2f7f9c", x - 15, 0, 30, CELL);
       rect(g, "#5ab0c8", x - 13, 2, 26, 2);
-      const who = this.ponds[k] ?? null;
-      if (who !== null) SIT[who]!.draw(g, x, 10);
-      else if (this.fly?.pond === k) FLY.draw(g, x + Math.sin(this.time / 7) * 4, 10 + Math.cos(this.time / 5) * 2);
     });
     rect(g, "#2f7f9c", 0, CELL, W, CELL * 4);
-    for (let i = 0; i < 24; i++) rect(g, "#4a9ab4", (i * 67 + Math.floor(this.time / 10) * (i % 2 ? 1 : -1) + W * 20) % W, CELL + 4 + ((i * 13) % 76), 9, 1);
     for (const row of [BANK, START]) {
       rect(g, "#85bd60", 0, row * CELL, W, CELL);
       for (let i = 0; i < 40; i++) rect(g, i % 6 ? "#6fa84e" : "#ffffff", (i * 43) % W, row * CELL + 3 + ((i * 7) % 14), 2, 2);
     }
     rect(g, "#4a4a58", 0, 6 * CELL, W, CELL * 5);
     for (let row = 7; row <= 10; row++) for (let x = 6; x < W; x += 32) rect(g, "#8a8794", x, row * CELL - 1, 14, 1);
+  }
+
+  draw(g: CanvasRenderingContext2D): void {
+    this.backdrop.draw(g, 0, (b) => this.paintBackdrop(b));
+    PONDS.forEach((x, k) => {
+      const who = this.ponds[k] ?? null;
+      if (who !== null) SIT[who]!.draw(g, x, 10);
+      else if (this.fly?.pond === k) FLY.draw(g, x + Math.sin(this.time / 7) * 4, 10 + Math.cos(this.time / 5) * 2);
+    });
+    for (let i = 0; i < 24; i++) rect(g, "#4a9ab4", (i * 67 + Math.floor(this.time / 10) * (i % 2 ? 1 : -1) + W * 20) % W, CELL + 4 + ((i * 13) % 76), 9, 1);
     for (const lane of LANES) for (let step = lane.length + lane.gap, group = Math.floor(-this.moved(lane, 0) / step); ; group++) {
       const left = group * step + this.moved(lane, 0);
       if (left > W) break;

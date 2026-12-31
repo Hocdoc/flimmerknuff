@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { clamp, H, W, type Game, type GameOptions, type GameResult, type Hud, type PlayerIndex, type PlayerInput } from "../game";
 import { big, grow, hop } from "../finale";
-import { mirror, Particles, rect, Sprite } from "../gfx";
+import { Backdrop, mirror, Particles, rect, Sprite } from "../gfx";
 
 const COLS = 11;
 const ROWS = 5;
@@ -79,6 +79,7 @@ export class Mottenkugel implements Game {
   private beat = 0;
   private sinceBeat = 0;
   private fx = new Particles();
+  private backdrop = new Backdrop();
 
   constructor(private o: GameOptions) {
     this.lives = [START_LIVES, o.players === 2 ? START_LIVES : 0];
@@ -298,7 +299,8 @@ export class Mottenkugel implements Game {
     for (let i = 0; i < n; i++) big(g, CANNON[i]!, (W * (i + 1)) / (n + 1), 214 - (happy ? hop(t, 20, i) : 0), happy ? 1 + 3 * grow(t) : 2, happy ? {} : { steps: Math.sin(t / 25) > 0 ? 1 : -1 });
   }
 
-  draw(g: CanvasRenderingContext2D): void {
+  /** Schrank und Pullover; neu gemalt, wenn ein Loch dazukommt. */
+  private paintBackdrop(g: CanvasRenderingContext2D): void {
     rect(g, "#2f1a45", 0, 0, W, H);
     // Tapetenstreifen des Kleiderschranks
     for (let x = 0; x < W; x += 40) rect(g, "#36204e", x, 0, 20, H);
@@ -314,6 +316,10 @@ export class Mottenkugel implements Game {
       );
       for (const dx of [5, 15]) if (p.cells[1]![dx]) rect(g, "#f3ead0", p.x + dx, PULLI_Y - 3, 1, 5);
     });
+  }
+
+  draw(g: CanvasRenderingContext2D): void {
+    this.backdrop.draw(g, this.pullis.map((p) => p.cells.join()).join(), (b) => this.paintBackdrop(b));
     for (const m of this.moths) KINDS[m.kind]!.sprites[m.flap]!.draw(g, m.x, m.y);
     if (this.lamp) LAMP.draw(g, this.lamp.x, 14);
     for (const s of this.shots) {

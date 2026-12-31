@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { clamp, H, pointsResult, W, type Game, type GameOptions, type GameResult, type Hud, type PlayerIndex, type PlayerInput } from "../game";
 import { big, hop } from "../finale";
-import { drawNumber, Particles, rect, Sprite, TEAM } from "../gfx";
+import { Backdrop, drawNumber, Particles, rect, Sprite, TEAM } from "../gfx";
 
 /** Je Schwierigkeit: Pause zwischen zwei Tonnen und ihr Tempo. */
 const LEVELS = [
@@ -67,6 +67,7 @@ export class Dachschaden implements Game {
   private bonus = [EXTRA_LIFE, EXTRA_LIFE];
   private tick = 0;
   private fx = new Particles();
+  private backdrop = new Backdrop();
 
   constructor(private o: GameOptions) {
     this.lives = [3, o.players === 2 ? 3 : 0];
@@ -334,7 +335,8 @@ export class Dachschaden implements Game {
     big(g, BARREL, 200 + Math.sin(time / 30) * 30, 240 - flood, 3, { steps: Math.floor(time / 12) });
   }
 
-  draw(g: CanvasRenderingContext2D): void {
+  /** Stadt, Leitern und Dächer, das oberste mit oder ohne Loch. */
+  private paintBackdrop(g: CanvasRenderingContext2D): void {
     rect(g, "#3a4a80", 0, 0, W, H);
     for (let k = 0; k < 6; k++) rect(g, ["#3a4a80", "#46568c", "#546498", "#6474a4", "#7686b0", "#8a98bc"][k]!, 0, k * 40, W, 40);
     for (let i = 0; i < 30; i++) rect(g, "#a8b4d8", (i * 71) % W, (i * 29) % 110, 1, 1);
@@ -358,6 +360,10 @@ export class Dachschaden implements Game {
       rect(g, "#b8452a", x + 1, y + 4, 7, 3);
       rect(g, "#f08a5c", x, y, 9, 1);
     }
+  }
+
+  draw(g: CanvasRenderingContext2D): void {
+    this.backdrop.draw(g, `${this.level} ${this.winner === null}`, (b) => this.paintBackdrop(b));
     if (this.winner === null && this.tick % 40 < 26) for (let k = 0; k < 4; k++) rect(g, "#ffe27a", this.holeX - 4 + k, 21 + k, 8 - k * 2, 1);
     MARTEN[this.throwIn < 24 ? 1 : 0]!.draw(g, MARTEN_X - 6, roofY(4, MARTEN_X) - 6, { flip: true });
     if (this.broom) this.drawBroom(g, this.broom.x, roofY(this.broom.floor, this.broom.x) - 12, false);

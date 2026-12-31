@@ -829,8 +829,8 @@ button,
   }
 }
 
-/* Schmale Handys und Handys im Querformat, wo links und rechts die Steuerung liegt */
-@media (max-width: 34rem), (orientation: landscape) and (max-height: 30rem) {
+/* Schmale Fenster und Handys im Querformat, wo links und rechts die Steuerung liegt */
+@media (max-width: 60rem), (orientation: landscape) and (max-height: 30rem) {
   .who {
     position: absolute;
     clip-path: inset(50%);

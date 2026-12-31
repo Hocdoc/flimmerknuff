@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { duelResult, H, W, type Game, type GameOptions, type GameResult, type Hud, type PlayerIndex, type PlayerInput } from "../game";
 import { big, grow, hop } from "../finale";
-import { mirror, Particles, rect, Sprite, TEAM } from "../gfx";
+import { Backdrop, mirror, Particles, rect, Sprite, TEAM } from "../gfx";
 
 export const COLS = 15;
 export const ROWS = 11;
@@ -116,6 +116,7 @@ export class Krapfenkrach implements Game {
   private pause = 0;
   private tick = 0;
   private fx = new Particles();
+  private backdrop = new Backdrop();
   private brain = [0, 1].map(() => ({ clock: 0, go: [0, 0] as Dir, fire: false, refuge: null as Spot | null }));
 
   constructor(private o: GameOptions) {
@@ -489,7 +490,8 @@ export class Krapfenkrach implements Game {
     big(g, BAKERS[winner]![jump > 6 ? 1 : 0]!, W / 2, 226 - jump, 1 + 4 * grow(time));
   }
 
-  draw(g: CanvasRenderingContext2D): void {
+  /** Wände, Boden, Öfen, Säcke und Extras. */
+  private paintBackdrop(g: CanvasRenderingContext2D): void {
     rect(g, "#6e3c3a", 0, 0, W, H);
     for (let x = 0; x < W; x += 20) for (const y of [0, H - 10]) rect(g, "#8f5550", x + 1, y + 1, 18, 7);
     for (let y = 10; y < H - 10; y += 20) for (const x of [0, W - 10]) rect(g, "#8f5550", x + 1, y + 1, 7, 18);
@@ -505,7 +507,6 @@ export class Krapfenkrach implements Game {
           rect(g, "#6b6474", px + 1, py + 1, CELL - 2, 6);
           for (const dx of [3, 8, 13]) rect(g, "#d9d2c2", px + dx, py + 3, 3, 2);
           rect(g, "#1c1420", px + 3, py + 9, 14, 8);
-          rect(g, (this.tick >> 4) % 2 ? "#ff7a52" : "#e0562c", px + 5, py + 13, 10, 3);
         } else if (tile === "blech") {
           rect(g, "#8a8794", px, py, CELL, CELL);
           rect(g, "#b4b1bd", px + 1, py + 1, CELL - 2, CELL - 4);
@@ -517,6 +518,13 @@ export class Krapfenkrach implements Game {
           ICONS[this.items[at]!].draw(g, px + 10, py + 10);
         }
       }
+  }
+
+  draw(g: CanvasRenderingContext2D): void {
+    this.backdrop.draw(g, `${this.tiles.join()} ${this.items.join()} ${this.jam.map((n) => (n ? 1 : 0)).join("")}`, (b) => this.paintBackdrop(b));
+    this.tiles.forEach((tile, at) => {
+      if (tile === "ofen") rect(g, (this.tick >> 4) % 2 ? "#ff7a52" : "#e0562c", OX + (at % COLS) * CELL + 5, OY + Math.floor(at / COLS) * CELL + 13, 10, 3);
+    });
     this.jam.forEach((n, at) => {
       if (!n) return;
       const px = OX + (at % COLS) * CELL;

@@ -1,0 +1,91 @@
+import { chromium, type Browser, type Page } from "playwright-core";
+import { preview, type PreviewServer } from "vite";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { GAMES } from "../src/games";
+
+/** Prüft die gebaute Seite in dist/, vorher also `pnpm build`. */
+let server: PreviewServer;
+let browser: Browser;
+let site: string;
+
+beforeAll(async () => {
+  server = await preview({ preview: { port: 0, host: "127.0.0.1" }, logLevel: "error" });
+  site = server.resolvedUrls!.local[0]!;
+  browser = await chromium.launch({ channel: "chrome" });
+});
+afterAll(async () => {
+  await browser?.close();
+  await server?.close();
+});
+
+/** Knöpfe und Punkte, die aus dem Bild ragen oder verdeckt sind. */
+const troubles = (page: Page, longScores: boolean) =>
+  page.evaluate((long) => {
+    window.requestAnimationFrame = () => 0; // Spiel anhalten, damit die Punkte stehen bleiben
+    if (long) for (const b of document.querySelectorAll(".hud .score b")) if (b.textContent) b.textContent = "9999";
+    const tv = document.querySelector(".tv")!.getBoundingClientRect();
+    return ["#pause", "#quit", ".hud .fullscreen", ".score.red", ".score.blue"].flatMap((selector) => {
+      const el = document.querySelector(selector)!;
+      const r = el.getBoundingClientRect();
+      if (!r.width) return [];
+      if (r.right > Math.min(tv.right, innerWidth) + 1 || r.left < Math.max(tv.left, 0) - 1) return [`${selector} ragt hinaus`];
+      return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest(selector) ? [] : [`${selector} ist verdeckt`];
+    });
+  }, longScores);
+
+describe.concurrent("Jedes Spiel startet, und alle Knöpfe sind erreichbar", () => {
+  for (const [name, width, height, touch] of [
+    ["Handy hochkant", 360, 740, true],
+    ["Handy quer", 740, 360, true],
+    ["schmales Fenster", 600, 800, false],
+    ["großer Bildschirm", 1920, 950, false],
+  ] as const)
+    it(name, async () => {
+      const context = await browser.newContext({ viewport: { width, height }, locale: "de-DE", hasTouch: touch, isMobile: touch, serviceWorkers: "block", reducedMotion: "reduce" });
+      const page = await context.newPage();
+      const found: string[] = [];
+      page.on("pageerror", (e) => found.push(e.message));
+      for (const game of GAMES)
+        for (const players of [1, 2]) {
+          await page.goto(`${site}${game.id}/`);
+          await page.click(`[data-players="${players}"]`);
+          await page.waitForFunction(() => document.querySelector(".place")!.textContent);
+          for (const trouble of await troubles(page, !game.duel)) found.push(`${game.name} zu ${players}: ${trouble}`);
+        }
+      expect(found).toEqual([]);
+      await page.goto(`${site}dachschaden/`);
+      await page.click('[data-players="1"]');
+      await page.click("#quit", { timeout: 5000 });
+      await page.waitForFunction(() => !document.body.dataset.playing);
+      await context.close();
+    });
+});
+
+it("malt auf der Startseite alle Etiketten", async () => {
+  const page = await browser.newPage();
+  await page.goto(site);
+  await page.waitForFunction(
+    (count) => {
+      const labels = [...document.querySelectorAll<HTMLCanvasElement>(".cart canvas")];
+      return labels.length === count && labels.every((c) => c.getContext("2d")!.getImageData(60, 26, 1, 1).data[3]);
+    },
+    GAMES.length,
+    { timeout: 10000 },
+  );
+  await page.close();
+});
+
+it("läuft ohne Internet weiter, auch auf Spielseiten, die noch nie offen waren", async () => {
+  const context = await browser.newContext({ reducedMotion: "reduce" });
+  const page = await context.newPage();
+  await page.goto(site);
+  await page.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 15000 });
+  await context.setOffline(true);
+  for (const path of ["", "flatterzank/", "krapfenkrach/?x=1"]) {
+    await page.goto(site + path);
+    await page.click('[data-players="1"]');
+    await page.waitForFunction(() => document.querySelector(".place")!.textContent);
+    expect(await page.evaluate(() => document.fonts.ready.then(() => document.fonts.check("20px 'Bagel Fat One'")))).toBe(true);
+  }
+  await context.close();
+});

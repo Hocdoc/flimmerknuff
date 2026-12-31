@@ -29,6 +29,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
       - run: pnpm build
+      # Prüft die fertige Seite im Chrome, der auf dem Rechner von GitHub schon installiert ist
+      - run: pnpm test:browser
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
