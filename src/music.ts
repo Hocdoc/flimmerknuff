@@ -127,6 +127,42 @@ export const SONGS: Record<GameId, Song> = {
     a: "1---5--- 6---a--- c-b-a-5- 6---3--- 4---6--- d---a--- b---7--- 5---7---",
     b: "e---c--- c---a-6- a-c-e-c- a---6--- d-c-a-6- a---d--- 7-a-b-d- b---7---",
   },
+  schafskoepfe: {
+    name: t("Herdentrott", "Plodding Flock"),
+    bpm: 104, root: 53, scale: "dur", chords: "14151645", bass: "r...f...r...o...", drums: "k.h.s.h.k.hks.h.",
+    a: "3-2-1-5- 6---4-6- 5-3-1-3- 2---5--- 3-4-5-a- c-a-6--- 6-a-4-6- 5---7-5-",
+    b: "a-5-a-c- d-c-a--- c-a-5-3- b---7--- a-b-c-e- c---a-6- d-c-6--- 7-b-5---",
+  },
+  gartenzwergkrieg: {
+    name: t("Marsch der Zipfelmützen", "March of the Pointy Hats"),
+    bpm: 116, root: 55, scale: "moll", chords: "11451165", bass: "r...f...r.r.f.o.", drums: "k.h.s.h.k.k.s.ss",
+    a: "1---5-5- 3-2-1--- 4-6-a-6- 7---5--- a-5-3-5- c-b-a--- 6-a-c-a- b---7---",
+    b: "a-abc--- e-c-a-5- d-dca--- b-7-5--- e-dcc-a- a-5-3--- 6-a-c--- 7-b-5---",
+  },
+  wuchtbrumme: {
+    name: t("Anpfiff im Blumenbeet", "Kick-off in the Flower Bed"),
+    bpm: 144, root: 57, scale: "dur", chords: "15641545", bass: "r.r.f.r.r.o.f.r.", drums: "k.hhs.h.k.khs.hh",
+    a: "1-3-5-5- 7-5-2--- 6-a-c-a- a---6--- 5-3-1-3- 5-7-b--- d-c-a-6- 7---5---",
+    b: "e---c-a- b-7-5--- c---a-6- a-6-4--- a-b-c-e- b---5-7- a-d-a-6- b-a-7---",
+  },
+  tunnelblick: {
+    name: t("Maulwurfsblues", "Mole Blues"),
+    bpm: 108, root: 50, scale: "dorisch", chords: "11741175", bass: "r..r..f.r..o..f.", drums: "k..hs..hk..ks..h",
+    a: "1--3--5- 3-1-5--- 7--5--4- 4-6-4--- 1--3--5- a---5-3- 4-2-7--- 5---2---",
+    b: "a--5--a- c-a-5--- b--7--4- a-6-4--- e--c--a- 5-3-1--- b-7-4--- 2---5---",
+  },
+  kanalratten: {
+    name: t("Tropf, tropf, tropf", "Drip, Drip, Drip"),
+    bpm: 132, root: 52, scale: "moll", chords: "14171657", bass: "r.r...o.r.r...f.", drums: "k.hhs.hhk.k.s.hh",
+    a: "1-5-3-5- 4-a-6--- 5-3-1-3- 2-4-7--- a-5-c-a- 6-a-c--- b-7-5--- 7-b-4---",
+    b: "c--ba--- d--ca--- e-c-a-5- b-7-4--- a-c-e--- c-a-6--- 5-7-b--- b---7---",
+  },
+  kaffeefahrt: {
+    name: t("Heizdecken-Boogie", "Heated Blanket Boogie"),
+    bpm: 152, root: 55, scale: "dur", chords: "11441541", bass: "r.r.f.f.o.o.f.f.", drums: "k.h.s.hhk.h.s.hs",
+    a: "1-3-5-6- a-6-5-3- 4-6-a-b- d-b-a-6- 5-3-1-3- 2-5-7--- 6-4-a--- 1---5---",
+    b: "c-ca--5- 3-5-a--- d-da--6- 4-6-a--- e-c-a-c- b-7-5--- a-6-4--- a-------",
+  },
 };
 
 export const compact = (melody: string) => melody.replaceAll(" ", "");

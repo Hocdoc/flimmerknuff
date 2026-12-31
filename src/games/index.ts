@@ -2,6 +2,9 @@ import { t } from "../i18n";
 import type { Game, GameOptions } from "../game";
 import { Dachschaden } from "./dachschaden";
 import { Flatterzank } from "./flatterzank";
+import { Gartenzwergkrieg } from "./gartenzwergkrieg";
+import { Kaffeefahrt } from "./kaffeefahrt";
+import { Kanalratten } from "./kanalratten";
 import { Kettenknall } from "./kettenknall";
 import { Knoedelkanone } from "./knoedelkanone";
 import { Krapfenkrach } from "./krapfenkrach";
@@ -14,10 +17,13 @@ import { Porzellanpanik } from "./porzellanpanik";
 import { Querschlaeger } from "./querschlaeger";
 import { Rasenrowdys } from "./rasenrowdys";
 import { Rutschruepel } from "./rutschruepel";
+import { Schafskoepfe } from "./schafskoepfe";
+import { Tunnelblick } from "./tunnelblick";
 import { Watschentennis } from "./watschentennis";
 import { Weltraumschrott } from "./weltraumschrott";
+import { Wuchtbrumme } from "./wuchtbrumme";
 
-export type GameId = "mottenkugel" | "querschlaeger" | "kettenknall" | "maehdrama" | "nummernnatter" | "rutschruepel" | "mondmoebel" | "krapfenkrach" | "porzellanpanik" | "knoedelkanone" | "rasenrowdys" | "flatterzank" | "kroetenwanderung" | "dachschaden" | "watschentennis" | "weltraumschrott";
+export type GameId = "mottenkugel" | "querschlaeger" | "kettenknall" | "maehdrama" | "nummernnatter" | "rutschruepel" | "mondmoebel" | "krapfenkrach" | "porzellanpanik" | "knoedelkanone" | "rasenrowdys" | "flatterzank" | "kroetenwanderung" | "dachschaden" | "watschentennis" | "weltraumschrott" | "schafskoepfe" | "gartenzwergkrieg" | "wuchtbrumme" | "tunnelblick" | "kanalratten" | "kaffeefahrt";
 
 export interface GameInfo {
   id: GameId;
@@ -231,5 +237,77 @@ export const GAMES: readonly GameInfo[] = [
     duel: false,
     records: [1, 2],
     create: (o) => new Weltraumschrott(o),
+  },
+  {
+    id: "schafskoepfe",
+    name: "Schafsköpfe",
+    text: t("Eine Schafherde trottet stur geradeaus, auch in den Abgrund: Verteil Berufe, damit genug Schafe heil im Stall ankommen. Sie graben, hacken, klettern, bauen Brücken, schweben am Schirm oder halten die anderen auf. Hüte dich vor Wolf, Teich und Elektrozaun, den ein Schalter abstellt. Ist alles vergeben, hetzt der Hund die Herde. Vierzehn Weiden, drei Runden. Zu zweit hört jedes Schaf nur auf den Hirten seiner Farbe.", "A flock of sheep plods straight ahead, even off a cliff: hand out jobs so that enough of them reach the barn safely. They dig, hack, climb, build bridges, float on umbrellas or hold the others back. Beware of the wolf, the pond and the electric fence, which a switch turns off. Once every job is done, let the dog hurry the flock. Fourteen pastures, three rounds. With two players, each sheep only obeys the shepherd of its colour."),
+    one: t("Allein mit der Herde", "Alone with the flock"),
+    two: t("Zusammen, zwei Hirten", "Together, two shepherds"),
+    stick: t("Hand bewegen, antippen springt zum nächsten Schaf", "move the hand, tap to jump to the next sheep"),
+    fire: t("kurz: Beruf vergeben, halten: Beruf, Hund oder Glocke wählen", "tap: hand out the job, hold: choose a job, the dog or the bell"),
+    duel: false,
+    records: [1, 2],
+    create: (o) => new Schafskoepfe(o),
+  },
+  {
+    id: "gartenzwergkrieg",
+    name: "Gartenzwergkrieg",
+    text: t("Zwei Trupps zu je drei Gartenzwergen beschießen sich reihum mit Gießkannen, Kartoffeln und bissigem Gartengerät. Lauf und hüpf durch Höhlen und über Brücken, wähl eine von neun Waffen, ziel und halte Feuer für mehr Wucht. Danach schnell in Deckung! Pakete bringen Herzen, Kochtopf, Kaffee und Waffen. Der Teich ist tödlich und steigt bald. Wer zuerst zwei Runden holt, gewinnt.", "Two squads of three garden gnomes take turns blasting each other with watering cans, potatoes and vicious garden tools. Walk and hop through caves and over bridges, pick one of nine weapons, aim, and hold fire for more power. Then run for cover! Crates bring hearts, a cooking pot, coffee and weapons. The pond is deadly and soon starts to rise. First to win two rounds wins."),
+    one: t("Gegen den Computer", "Against the computer"),
+    two: t("Gegeneinander", "Against each other"),
+    stick: t("laufen, zielen, Waffe wählen", "walk, aim, pick a weapon"),
+    fire: t("tippen: hüpfen, halten: laden und schießen", "tap to hop, hold to charge and shoot"),
+    duel: true,
+    records: [],
+    create: (o) => new Gartenzwergkrieg(o),
+  },
+  {
+    id: "wuchtbrumme",
+    name: "Wuchtbrumme",
+    text: t("Hummeln spielen Fußball im Blumenbeet, mit Bande und fiesen Fouls. Tippen passt zum Mitspieler, Halten lädt den Wuchtschuss, und wer den Ball nicht hat, rempelt. Zwei kurze Halbzeiten auf zwei von zehn Plätzen, vom Kürbisfeld über die Eisfläche bis zur drehenden Schallplatte. Nektar macht schnell, Honig klebt vor dem Tor, der Tormann schläft auch mal ein, und wer trödelt, dem frisst der Frosch den Ball weg.", "Bumblebees play soccer in the flower bed, with walls to bounce off and nasty fouls. Tap to pass to a teammate, hold to charge a power shot, and barge into others when you don't have the ball. Two short halves on two of ten pitches, from the pumpkin patch and the ice rink to a spinning record. Nectar makes you fast, honey clogs the goalmouth, the keeper may doze off, and if you dawdle, the frog eats the ball."),
+    one: t("Gegen den Computer", "Against the computer"),
+    two: t("Gegeneinander", "Against each other"),
+    stick: t("fliegen und zielen", "fly and aim"),
+    fire: t("tippen: passen, halten: schießen, ohne Ball: rempeln", "tap: pass, hold: shoot, without the ball: tackle"),
+    duel: true,
+    records: [],
+    create: (o) => new Wuchtbrumme(o),
+  },
+  {
+    id: "tunnelblick",
+    name: "Tunnelblick",
+    text: t("Zwei Maulwürfe graben sich durch die dunkle Erde und jagen einander fast blind. Jeder sieht nur, was im Licht seiner Helmlampe liegt; Wellen am Bildrand verraten, wo der andere gräbt oder schießt. Graben und Schießen kosten Energie, im eigenen Bau wird getankt und geheilt. Zehn Karten vom Gemüsegarten bis zum Vulkan, acht vergrabene Extras. Wer zuerst drei Runden gewinnt, siegt.", "Two moles dig through the dark earth, hunting each other almost blind. You only see what your helmet lamp lights up; ripples at the edge of the picture reveal where the other one is digging or shooting. Both cost energy, and your own burrow refuels and heals you. Ten maps from vegetable patch to volcano, eight buried extras. First to win three rounds wins the match."),
+    one: t("Gegen den Computer", "Against the computer"),
+    two: t("Gegeneinander", "Against each other"),
+    stick: t("graben und laufen", "dig and run"),
+    fire: t("schießen, Extra einsetzen", "shoot, use extra"),
+    duel: true,
+    records: [],
+    create: (o) => new Tunnelblick(o),
+  },
+  {
+    id: "kanalratten",
+    name: "Kanalratten",
+    text: t("Leg Rohre zum Ausguss, bevor das Abwasser losfließt. Oben oder links siehst du die nächsten fünf Stücke, die Zahl daneben sagt, wie viele noch fehlen. Steht der Weg, rauscht das Wasser hindurch. Umwege, Goldrohre, Kreuzungen und die Badeente bringen Extrapunkte. Verjag das Krokodil, ehe es ein Rohr frisst! Vierzehn Kanäle vom Badezimmer bis zum Goldenen Klo.", "Lay pipes to the drain before the sewage starts to flow. The next five pieces are shown at the top or left, and the number beside them tells you how many are still missing. Once the route is complete, the water rushes through. Detours, golden pipes, crossings and the rubber duck earn extra points. Chase off the crocodile before it eats a pipe! Fourteen canals, from the bathroom to the Golden Loo."),
+    one: t("Allein im Kanal", "Alone in the sewer"),
+    two: t("Um die Wette", "Race each other"),
+    stick: t("Feld wählen", "choose a square"),
+    fire: t("Rohr legen oder ersetzen", "lay or replace a pipe"),
+    duel: false,
+    records: [1, 2],
+    create: (o) => new Kanalratten(o),
+  },
+  {
+    id: "kaffeefahrt",
+    name: "Kaffeefahrt",
+    text: t("Ein Reisebus springt über Dächer und Schluchten, und die Pensionisten sollen sitzen bleiben. Zehn Etappen führen von der Alm bis zum Mond. Wer hart landet, verliert Fahrgäste, sie segeln am Regenschirm davon und lassen sich wieder einfangen. Am Kaffeehaus zählt jeder Kopf. Heizdecke, Kaffeekanne und Raketenstuhl helfen, der Teppichhändler nicht: Den vertreibt nur die Hupe.", "A tour bus jumps over roofs and ravines, and the pensioners should stay in their seats. Ten stages lead from the alpine pasture to the moon. Land hard and you lose passengers: they sail off under umbrellas, but you can catch them again. Every head counts at the coffee house. Heated blanket, coffee pot and rocket chair help; the carpet seller does not, and only the horn drives him away."),
+    one: t("Allein am Steuer", "Alone at the wheel"),
+    two: t("Um die Wette", "Race each other"),
+    stick: t("links bremsen, rechts Gas, runter ducken, hoch hupen", "left to brake, right to speed up, down to duck, up to honk"),
+    fire: t("springen, länger halten = höher; in der Luft noch einmal: Schirme auf", "jump, hold to go higher; press again in the air to open umbrellas"),
+    duel: false,
+    records: [1, 2],
+    create: (o) => new Kaffeefahrt(o),
   },
 ];

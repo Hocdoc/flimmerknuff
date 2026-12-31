@@ -1,6 +1,6 @@
 # Flimmerknuff
 
-Sechzehn Telespiele im Stil der ersten Spielkonsolen, für eine oder zwei Personen, am Computer und am Handy.
+Zweiundzwanzig Telespiele im Stil der ersten Spielkonsolen, für eine oder zwei Personen, am Computer und am Handy.
 
 | Spiel | Worum es geht | Zu zweit |
 | --- | --- | --- |
@@ -20,6 +20,12 @@ Sechzehn Telespiele im Stil der ersten Spielkonsolen, für eine oder zwei Person
 | Dachschaden | Dächer hinaufklettern, Regentonnen überspringen, Loch flicken | um die Wette |
 | Watschentennis | Zwei Bratpfannen schlagen ein Spiegelei hin und her | gegeneinander |
 | Weltraumschrott | Schrott im All zerkleinern, bis nichts mehr übrig ist | zusammen |
+| Schafsköpfe | Einer sturen Schafherde Berufe geben und sie heil in den Stall bringen | zusammen |
+| Gartenzwergkrieg | Zwergenteams beschießen sich reihum in zerstörbaren Gärten | gegeneinander |
+| Wuchtbrumme | Hummeln spielen Fußball, Rempeln erlaubt | gegeneinander |
+| Tunnelblick | Maulwürfe graben und jagen sich fast blind | gegeneinander |
+| Kanalratten | Rohre legen, bevor das Abwasser kommt | um die Wette |
+| Kaffeefahrt | Reisebus springt über Schluchten, die Fahrgäste sollen sitzen bleiben | um die Wette |
 
 Spielen: <https://hocdoc.github.io/flimmerknuff/>
 
