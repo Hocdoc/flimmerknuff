@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { IDLE, type PlayerInput, type Skill } from "../src/game";
-import { COLS, FUSE, GOAL, Krapfenkrach, ROOMS, ROWS, RUSH, SPIRAL, trayTime } from "../src/games/krapfenkrach";
+import { COLS, CRUMBLE, FUSE, GOAL, Krapfenkrach, ROOMS, ROWS, RUSH, SPIRAL, trayTime } from "../src/games/krapfenkrach";
 import { seeded } from "../src/lockstep";
 
 const options = (seed = 1, skill: Skill = 1) => ({ players: 2 as const, skill, sound: () => {}, random: seeded(seed) });
@@ -48,9 +48,21 @@ describe("Krapfenkrach", () => {
     Object.assign(game.bakers[0], place(8, 4));
     run(game, FUSE);
     const wet = game.jam.flatMap((n, k) => (n > 0 ? [k] : []));
-    expect(wet).toEqual([at(0, 0), at(1, 0), at(2, 0), at(0, 1), at(0, 2), at(0, 3), at(0, 4), at(0, 5)]);
+    expect(wet).toEqual([at(0, 0), at(1, 0), at(0, 1), at(0, 2), at(0, 3), at(0, 4), at(0, 5)]);
+    run(game, CRUMBLE);
     expect(game.tiles[at(2, 0)]).toBe("");
     expect(game.tiles[at(3, 0)]).toBe("sack");
+  });
+  it.each([0, 1, CRUMBLE - 1, CRUMBLE])("hält mit einem getroffenen Sack auch einen zweiten Krapfen auf, der %i Schritte später platzt", (later) => {
+    const game = empty();
+    game.tiles[at(6, 4)] = game.tiles[at(7, 4)] = "sack";
+    game.items[at(6, 4)] = "marmelade";
+    game.krapfen = [{ ...place(6, 2), timer: 1, range: 2, owner: 0, roll: null }, { ...place(4, 4), timer: 1 + later, range: 5, owner: 1, roll: null }];
+    run(game, 1 + later);
+    const through = later >= CRUMBLE;
+    expect(game.crumble[at(7, 4)]! > 0).toBe(through);
+    expect(game.items[at(6, 4)]).toBe(through ? null : "marmelade");
+    expect(game.jam[at(6, 4)]! > 0).toBe(through);
   });
   it("zündet Krapfen in der Nähe mit", () => {
     const game = empty();
@@ -82,10 +94,10 @@ describe("Krapfenkrach", () => {
     }
     expect(laid).toBeGreaterThan(1);
   });
-  it("schubst mit dem Nudelholz Krapfen bis zum nächsten Hindernis", () => {
+  it("schubst auf Zuckerguss Krapfen bis zum nächsten Hindernis", () => {
     const game = empty();
     game.krapfen = [{ ...place(2, 0), timer: 500, range: 1, owner: 1, roll: null }];
-    game.bakers[0].kick = true;
+    game.floor[at(2, 0)] = "g";
     game.tiles[at(9, 0)] = "sack";
     run(game, 100, { ...IDLE, x: 1 });
     expect(game.krapfen[0]).toMatchObject({ ...place(8, 0), roll: null });
@@ -109,7 +121,7 @@ describe("Krapfenkrach", () => {
   });
   it.each([[0, 1], [1, 2]] as const)("macht den Computer stärker: Stufe %i verliert gegen %i", (weak, strong) => {
     const rounds = { weak: 0, strong: 0 };
-    for (let seed = 1; seed <= 4; seed++) {
+    for (let seed = 1; seed <= 12; seed++) {
       const o = { ...options(seed), skill: weak as Skill };
       const game = new Krapfenkrach(o);
       // Seiten tauschen, damit keine Ecke zählt.

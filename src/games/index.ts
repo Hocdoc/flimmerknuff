@@ -151,11 +151,11 @@ export const GAMES: readonly GameInfo[] = [
   {
     id: "krapfenkrach",
     name: "Krapfenkrach",
-    text: t("Zwei Bäcker, zwölf Backstuben, viel zu volle Krapfen. Leg sie ab und lauf: Sie platzen und spritzen Marmelade in alle vier Richtungen. Das räumt Säcke und Kisten weg, darin stecken sieben Extras, etwa mehr Krapfen, Rollschuhe, Nudelholz, Chili und Schürze. Dazu kommen Laufbänder, Zuckerguss, Speisenaufzüge und Kessel, die überkochen. Nach einer Weile wird der Platz eng. Wer zuerst 5 Runden sauber bleibt, gewinnt.", "Two bakers, twelve bakeries, far too much filling. Drop your doughnuts and run: they burst and squirt jam in all four directions. That clears sacks and crates, which hide seven extras such as more doughnuts, roller skates, the rolling pin, chili and an apron. There are also conveyor belts, icing, dumbwaiters and kettles that boil over. After a while, space gets tight. First to stay clean for 5 rounds wins."),
+    text: t("Zwei Bäcker, zwölf Backstuben, viel zu volle Krapfen. Leg sie ab und lauf: Sie platzen und spritzen Marmelade in alle vier Richtungen. Das räumt Säcke und Kisten weg, dahinter kommt nichts an. Darin stecken mehr Krapfen, mehr Reichweite oder ein Totenkopf: Der macht zehn Sekunden krank, und das ist ansteckend. Dazu kommen Laufbänder, Zuckerguss, Speisenaufzüge und Kessel, die überkochen. Nach einer Weile wird der Platz eng. Wer zuerst 5 Runden sauber bleibt, gewinnt.", "Two bakers, twelve bakeries, far too much filling. Drop your doughnuts and run: they burst and squirt jam in all four directions. That clears sacks and crates, but nothing gets past them. They hide more doughnuts, longer range or a skull, which makes you ill for ten seconds, and it is contagious. There are also conveyor belts, icing, dumbwaiters and kettles that boil over. After a while, space gets tight. First to stay clean for 5 rounds wins."),
     one: t("Gegen den Computer", "Against the computer"),
     two: t("Gegeneinander", "Against each other"),
     pairing: "gegen",
-    stick: t("laufen; mit Nudelholz oder auf Zuckerguss gegen Krapfen laufen schubst sie weg", "walk; with the rolling pin or on icing, walk into doughnuts to shove them"),
+    stick: t("laufen; auf Zuckerguss schubst du Krapfen weg, wenn du dagegenläufst", "walk; on icing, walk into doughnuts to shove them"),
     fire: t("Krapfen ablegen", "drop a doughnut"),
     duel: true,
     records: [],

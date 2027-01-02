@@ -22,7 +22,10 @@ export const RUSH = 45 * 60;
 const TRAY = 24;
 /** In der Mitte bleibt noch so lange eine kleine Arena frei. */
 const ARENA_TIME = 25 * 60;
-const MAX = { load: 5, range: 7, speed: 3 };
+/** So lange zerfällt ein getroffener Sack. Bis dahin steht er im Weg und hält auch weitere Spritzer auf. */
+export const CRUMBLE = JAM;
+const MAX = { load: 5, range: 7 };
+const PACE = 1.15;
 /** Computerspieler je Schwierigkeit: Schritte zwischen zwei Entscheidungen, wie oft er in Deckung geht statt zu träumen, wie gern er angreift, wie oft er nach einer Falle für den Gegner sucht. */
 const BOTS = [
   { think: 16, care: 0.85, attack: 0.2, trap: 0 },
@@ -32,19 +35,23 @@ const BOTS = [
 
 type Dir = readonly [number, number];
 const DIRS: readonly Dir[] = [[1, 0], [0, 1], [-1, 0], [0, -1]];
-/** krapfen: einer mehr zugleich. marmelade: spritzt weiter. schuhe: schneller. holz: Krapfen wegschubsen.
- * chili: spritzt durch Säcke hindurch. schuerze: fängt einen Spritzer ab. sahne: bremst den anderen. Die vorderen sind häufiger. */
-export const EXTRAS = ["krapfen", "marmelade", "schuhe", "holz", "chili", "schuerze", "sahne"] as const;
+/** krapfen: einer mehr zugleich. marmelade: spritzt weiter. totenkopf: macht eine Weile krank. */
+export const EXTRAS = ["krapfen", "marmelade", "totenkopf"] as const;
 type Extra = (typeof EXTRAS)[number];
+/** lahm und hastig: falsches Tempo. klemme: kann nichts ablegen. durchfall: legt ab, sooft es geht. kurz: spritzt nur ein Feld weit. */
+export const ILLS = ["lahm", "hastig", "klemme", "durchfall", "kurz"] as const;
+type Ill = (typeof ILLS)[number];
+export const ILL_TIME = 600;
+/** Näher als so viele Pixel steckt ein Kranker den anderen an. */
+const TOUCH = 14;
 type Tile = "" | "ofen" | "sack" | "blech" | "kessel";
-interface Baker { x: number; y: number; dir: Dir; step: number; load: number; range: number; speed: number; kick: boolean; chili: boolean; apron: boolean; safe: number; slow: number; lift: number; held: boolean; out: boolean }
-export interface Krapfen { x: number; y: number; timer: number; range: number; owner: PlayerIndex; roll: Dir | null; chili?: boolean }
+interface Baker { x: number; y: number; dir: Dir; step: number; load: number; range: number; ill: Ill | null; sick: number; lift: number; held: boolean; out: boolean }
+export interface Krapfen { x: number; y: number; timer: number; range: number; owner: PlayerIndex; roll: Dir | null }
 interface Spot { x: number; y: number }
 
 /** Nach so vielen Schritten kochen die Marmeladenkessel jeweils über; vorher warnen sie. */
 export const KETTLE = 420;
 const SIMMER = 60;
-const CREAM_TIME = 360;
 /** Laufbänder tragen Krapfen, keine Bäcker; so viel Pixel je Schritt. */
 const BELT = 0.5;
 const BELTS: Record<string, Dir> = { ">": [1, 0], v: [0, 1], "<": [-1, 0], "^": [0, -1] };
@@ -70,7 +77,7 @@ type Look = keyof typeof LOOKS;
 const OFENREIHE = ".O.O.O.O.O.O.O.";
 const FREI = "...............";
 /** Obere Hälfte samt Mittelreihe; die untere ist um 180 Grad gedreht. O Ofen, K Kessel, . Sack oder frei,
- * g Zuckerguss (jeder rutscht flott und schubst ohne Nudelholz), ><^v Laufband für Krapfen, L Speisenaufzug zum Gegenüber. */
+ * g Zuckerguss (jeder rutscht flott und schubst Krapfen weg), ><^v Laufband für Krapfen, L Speisenaufzug zum Gegenüber. */
 export const ROOMS: { name: string; look: Look; sacks: number; rows: readonly string[] }[] = [
   { name: t("Backstube", "Bakery"), look: "stube", sacks: 0.7, rows: [FREI, OFENREIHE, FREI, OFENREIHE, FREI, OFENREIHE] },
   { name: t("Großküche", "Canteen Kitchen"), look: "kueche", sacks: 0.6, rows: [FREI, ".O...O...O...O.", FREI, ".O...O...O...O.", FREI, ".O...O...O...O."] },
@@ -107,11 +114,7 @@ export const SPIRAL: readonly (readonly [Spot, Spot])[] = (() => {
 const ICONS: Record<Extra, Sprite> = {
   krapfen: new Sprite(["...bbb...", ".bbbbbbb.", "bbbzbzbbb", "ccccccccc", "bbbbbbbbb", ".bbbbbbb.", "...bbb..."], { b: "#c9803a", c: "#f3d9a0", z: "#fff3d6" }),
   marmelade: new Sprite(["..kkkkk..", "..kkkkk..", ".jjjjjjj.", ".jwwwwwj.", ".jwwjwwj.", ".jwwwwwj.", ".jjjjjjj.", "..jjjjj.."], { k: "#e0a52c", j: "#b3123f", w: "#fff3d6" }),
-  schuhe: new Sprite(["..ttt....", "..ttt....", "..tttt...", "..tttttt.", ".kkkkkkk.", "..y...y..", ".yyy.yyy.", "..y...y.."], { t: "#2f8f7c", k: "#2a1420", y: "#e0a52c" }),
-  holz: new Sprite(["......kk.", ".....kk..", "...bbb...", "..bbbbb..", "..bbbb...", ".bbbb....", ".kk......", "kk......."], { b: "#c98a4a", k: "#7a4219" }),
-  chili: new Sprite(["......gg.", ".....gg..", "....rrr..", "...rrwr..", "..rrwr...", ".rrrr....", "rrrr.....", "rr......."], { r: "#d4301c", g: "#2f8f5a", w: "#ff9a7d" }),
-  schuerze: new Sprite(["..k...k..", "..k...k..", "..bbbbb..", "..bwbwb..", "kkbwbwbkk", ".bbwbwbb.", ".bbwbwbb.", ".bbbbbbb."], { b: "#2350b8", w: "#fffdf0", k: "#14307a" }),
-  sahne: new Sprite(["....d....", "...ddd...", "..dwwwd..", ".dwwwwwd.", ".dddddd..", "dwwwwwwwd", "dwwwwwwwd", ".ddddddd."], { w: "#ffffff", d: "#8ea8b8" }),
+  totenkopf: new Sprite([".kkkkkkk.", "kwwwwwwwk", "kwkkwkkwk", "kwkkwkkwk", "kwwwkwwwk", ".kwwwwwk.", ".kwkwkwk.", "..kkkkk.."], { k: "#2a1420", w: "#fffdf0" }),
 };
 
 const middle = (n: number, origin: number) => origin + (n + 0.5) * CELL;
@@ -138,6 +141,8 @@ export class Krapfenkrach implements Game {
   krapfen: Krapfen[] = [];
   /** Verbleibende Schritte Marmelade je Feld. */
   jam: number[] = [];
+  /** Verbleibende Schritte, bis ein getroffener Sack zerfallen ist, 0 = heil. */
+  crumble: number[] = [];
   room = 0;
   private unseen: number[] = [];
   private time = 0;
@@ -159,7 +164,7 @@ export class Krapfenkrach implements Game {
   }
 
   private baker(i: PlayerIndex): Baker {
-    return { x: middle(START[i]!.x, OX), y: middle(START[i]!.y, OY), dir: [i ? -1 : 1, 0], step: 0, load: 1, range: 2, speed: 0, kick: false, chili: false, apron: false, safe: 0, slow: 0, lift: -1, held: true, out: false };
+    return { x: middle(START[i]!.x, OX), y: middle(START[i]!.y, OY), dir: [i ? -1 : 1, 0], step: 0, load: 1, range: 2, ill: null, sick: 0, lift: -1, held: true, out: false };
   }
 
   private startRound(): void {
@@ -168,6 +173,7 @@ export class Krapfenkrach implements Game {
     this.tiles = Array<Tile>(COLS * ROWS).fill("");
     this.items = Array<Extra | null>(COLS * ROWS).fill(null);
     this.jam = Array<number>(COLS * ROWS).fill(0);
+    this.crumble = Array<number>(COLS * ROWS).fill(0);
     // Erste Hälfte auswürfeln, zweite um die Mitte gedreht: gleiche Säcke und gleiche Extras für beide.
     for (let k = 0; k * 2 < COLS * ROWS; k++) {
       const x = k % COLS;
@@ -180,7 +186,7 @@ export class Krapfenkrach implements Game {
         this.floor[k] = sign;
         this.floor[twin] = OPPOSITE[sign] ?? sign;
       }
-      const extra = tile === "sack" && this.o.random() < 0.42 ? EXTRAS[Math.floor(this.o.random() ** 1.6 * EXTRAS.length)]! : null;
+      const extra = tile === "sack" && this.o.random() < 0.35 ? this.extra() : null;
       for (const at of [k, twin]) {
         this.tiles[at] = tile;
         this.items[at] = extra;
@@ -191,6 +197,11 @@ export class Krapfenkrach implements Game {
     this.time = 0;
     this.trays = 0;
     this.after = 0;
+  }
+
+  private extra(): Extra {
+    const luck = this.o.random();
+    return luck < 0.45 ? "krapfen" : luck < 0.85 ? "marmelade" : "totenkopf";
   }
 
   /** Gewürfelt; keine Backstube kommt doppelt, bevor alle dran waren. */
@@ -223,7 +234,13 @@ export class Krapfenkrach implements Game {
     }
     this.time++;
     this.bakers.forEach((b, i) => !b.out && this.control(b, i as PlayerIndex, inputs[i as PlayerIndex]));
+    this.infect();
     this.jam = this.jam.map((n) => Math.max(0, n - 1));
+    this.crumble.forEach((n, at) => {
+      if (!n) return;
+      this.crumble[at] = n - 1;
+      if (n === 1) this.tiles[at] = "";
+    });
     for (const k of this.krapfen) this.roll(k);
     this.boil();
     for (const k of [...this.krapfen]) if (--k.timer <= 0) this.burst(k);
@@ -244,11 +261,10 @@ export class Krapfenkrach implements Game {
   private control(b: Baker, i: PlayerIndex, input: PlayerInput): void {
     const x = Math.abs(input.x) > 0.35 ? Math.sign(input.x) : 0;
     const y = Math.abs(input.y) > 0.35 ? Math.sign(input.y) : 0;
-    if (b.safe > 0) b.safe--;
-    if (b.slow > 0) b.slow--;
+    if (b.sick > 0 && --b.sick === 0) b.ill = null;
     if (x || y) this.walk(b, x, y, input);
     this.ride(b);
-    if (input.fire && !b.held) this.lay(b, i);
+    if ((input.fire && !b.held) || b.ill === "durchfall") this.lay(b, i);
     b.held = input.fire;
     const at = key(cellX(b.x), cellY(b.y));
     const extra = this.items[at];
@@ -256,22 +272,38 @@ export class Krapfenkrach implements Game {
     this.items[at] = null;
     if (extra === "krapfen") b.load = Math.min(MAX.load, b.load + 1);
     else if (extra === "marmelade") b.range = Math.min(MAX.range, b.range + 1);
-    else if (extra === "schuhe") b.speed = Math.min(MAX.speed, b.speed + 1);
-    else if (extra === "holz") b.kick = true;
-    else if (extra === "chili") b.chili = true;
-    else if (extra === "schuerze") b.apron = true;
     else {
-      const foe = this.bakers[1 - i]!;
-      foe.slow = CREAM_TIME;
-      this.fx.burst(foe.x, foe.y, ["#ffffff", "#dfe8f0"], 22, 1.8);
-      this.o.sound("puff");
+      b.ill = ILLS[Math.floor(this.o.random() * ILLS.length)]!;
+      b.sick = ILL_TIME;
+      this.fx.burst(b.x, b.y, ["#2a1420", "#8fae4a"], 16, 1.4);
+      this.o.sound("warn");
+      return;
     }
     this.fx.burst(b.x, b.y, ["#ffe27a", "#ffffff"], 12, 1.4);
     this.o.sound("power");
   }
 
+  /** Wer einen Kranken berührt, hat dasselbe, und beide werden zugleich wieder gesund. */
+  private infect(): void {
+    const [a, b] = this.bakers;
+    if (a.out || b.out || !a.ill === !b.ill || Math.abs(a.x - b.x) >= TOUCH || Math.abs(a.y - b.y) >= TOUCH) return;
+    const [from, to] = a.ill ? [a, b] : [b, a];
+    to.ill = from.ill;
+    to.sick = from.sick;
+    this.fx.burst(to.x, to.y, ["#2a1420", "#8fae4a"], 16, 1.4);
+    this.o.sound("warn");
+  }
+
   private pace(b: Baker): number {
-    return (1.15 + b.speed * 0.2) * (b.slow > 0 ? 0.6 : 1);
+    return PACE * (b.ill === "lahm" ? 0.55 : b.ill === "hastig" ? 1.9 : 1);
+  }
+
+  private reach(b: Baker): number {
+    return b.ill === "kurz" ? 1 : b.range;
+  }
+
+  private canLay(b: Baker, i: PlayerIndex): boolean {
+    return b.ill !== "klemme" && this.krapfen.filter((k) => k.owner === i).length < b.load;
   }
 
   /** Feld am anderen Ende des Speisenaufzugs, null wenn hier keiner ist oder drüben etwas steht. */
@@ -299,8 +331,8 @@ export class Krapfenkrach implements Game {
   private lay(b: Baker, i: PlayerIndex): void {
     const x = cellX(b.x);
     const y = cellY(b.y);
-    if (this.krapfen.filter((k) => k.owner === i).length >= b.load || !this.free(x, y)) return;
-    this.krapfen.push({ x: middle(x, OX), y: middle(y, OY), timer: FUSE, range: b.range, owner: i, roll: null, chili: b.chili });
+    if (!this.canLay(b, i) || !this.free(x, y)) return;
+    this.krapfen.push({ x: middle(x, OX), y: middle(y, OY), timer: FUSE, range: this.reach(b), owner: i, roll: null });
     this.o.sound("plop");
   }
 
@@ -337,7 +369,7 @@ export class Krapfenkrach implements Game {
       return;
     }
     const block = this.krapfenAt(cx + dir[0], cy + dir[1]);
-    if (block && (b.kick || this.floor[key(cx + dir[0], cy + dir[1])] === "g") && !block.roll && this.free(cx + dir[0] * 2, cy + dir[1] * 2)) {
+    if (block && this.floor[key(cx + dir[0], cy + dir[1])] === "g" && !block.roll && this.free(cx + dir[0] * 2, cy + dir[1] * 2)) {
       block.roll = dir;
       this.o.sound("bounce");
     }
@@ -417,8 +449,8 @@ export class Krapfenkrach implements Game {
     this.drench(new Set(cells));
   }
 
-  /** Felder, die ein Krapfen bei (x, y) vollspritzt, samt getroffener Säcke. Chili geht durch Säcke hindurch. gone: Säcke, die bis dahin weg sind. */
-  private splash(x: number, y: number, range: number, chili = false, gone?: ReadonlySet<number>): Spot[] {
+  /** Felder, die ein Krapfen bei (x, y) vollspritzt, samt getroffener Säcke; dahinter kommt nichts an. gone: ob ein Sack bis dahin zerfallen ist. */
+  private splash(x: number, y: number, range: number, gone?: (at: number) => boolean): Spot[] {
     const out: Spot[] = [{ x, y }];
     for (const [dx, dy] of DIRS)
       for (let n = 1; n <= range; n++) {
@@ -426,7 +458,7 @@ export class Krapfenkrach implements Game {
         const tile = inside(at.x, at.y) ? this.tiles[key(at.x, at.y)] : "ofen";
         if (tile === "ofen" || tile === "blech" || tile === "kessel") break;
         out.push(at);
-        if (tile === "sack" && !chili && !gone?.has(key(at.x, at.y))) break;
+        if (tile === "sack" && !gone?.(key(at.x, at.y))) break;
       }
     return out;
   }
@@ -436,25 +468,28 @@ export class Krapfenkrach implements Game {
     const hit = new Set<number>();
     for (const k of queue) {
       this.krapfen = this.krapfen.filter((n) => n !== k);
-      for (const s of this.splash(cellX(k.x), cellY(k.y), k.range, k.chili)) {
+      for (const s of this.splash(cellX(k.x), cellY(k.y), k.range)) {
         hit.add(key(s.x, s.y));
         // Der Nachbarkrapfen platzt gleich mit.
         const next = this.krapfenAt(s.x, s.y);
         if (next && !queue.includes(next)) queue.push(next);
       }
-      this.fx.burst(k.x, k.y, ["#b3123f", "#e8476a", k.chili ? "#ff8a3c" : "#f3d9a0"], 22, 2.6);
+      this.fx.burst(k.x, k.y, ["#b3123f", "#e8476a", "#f3d9a0"], 22, 2.6);
     }
     this.drench(hit);
   }
 
   private drench(hit: ReadonlySet<number>): void {
-    // Säcke erst zum Schluss leeren, damit ein Sack auch zwei Krapfen zugleich aufhält.
     for (const at of hit) {
-      this.jam[at] = JAM;
+      // Der Sack selbst bleibt trocken und zerfällt; was darin steckt, ist so lange geschützt.
       if (this.tiles[at] === "sack") {
-        this.tiles[at] = "";
+        if (this.crumble[at]) continue;
+        this.crumble[at] = CRUMBLE;
         this.fx.burst(middle(at % COLS, OX), middle(Math.floor(at / COLS), OY), ["#fffdf0", "#d9b98a"], 14, 1.6, 0.04);
-      } else this.items[at] = null;
+        continue;
+      }
+      this.jam[at] = JAM;
+      this.items[at] = null;
     }
     this.o.sound("splat");
   }
@@ -469,6 +504,7 @@ export class Krapfenkrach implements Game {
       const at = key(s.x, s.y);
       this.krapfen = this.krapfen.filter((k) => cellX(k.x) !== s.x || cellY(k.y) !== s.y);
       this.items[at] = null;
+      this.crumble[at] = 0;
       if (this.tiles[at] !== "ofen") this.tiles[at] = "blech";
     }
     this.o.sound("tick");
@@ -477,16 +513,7 @@ export class Krapfenkrach implements Game {
   private checkBakers(): void {
     for (const b of this.bakers) {
       const at = key(cellX(b.x), cellY(b.y));
-      const wet = this.jam[at]! > 0;
-      if (b.out || (!wet && this.tiles[at] === "")) continue;
-      if (wet && this.tiles[at] === "" && (b.apron || b.safe > 0)) {
-        if (!b.apron) continue;
-        b.apron = false;
-        b.safe = 80;
-        this.fx.burst(b.x, b.y, ["#2350b8", "#fffdf0"], 18, 2);
-        this.o.sound("clink");
-        continue;
-      }
+      if (b.out || (!this.jam[at] && this.tiles[at] === "")) continue;
       b.out = true;
       this.after ||= AFTER;
       this.fx.burst(b.x, b.y, ["#b3123f", "#e8476a", "#fffdf0"], 34, 2.6);
@@ -497,9 +524,13 @@ export class Krapfenkrach implements Game {
   /** Schritte bis zur Gefahr je Feld, Infinity = sicher. extra: ein gedachter weiterer Krapfen. */
   private danger(extra?: Krapfen): number[] {
     const out = this.jam.map((n) => (n > 0 ? 0 : Infinity));
+    /** Wann ein Sack zerfallen ist, soweit schon absehbar. */
+    const gone = new Map<number, number>();
+    this.crumble.forEach((n, at) => n && gone.set(at, n));
+    const open = (timer: number) => (at: number) => (gone.get(at) ?? Infinity) <= timer;
     const land = (k: Krapfen, timer: number) => {
       const at = this.landing(k, timer);
-      return { k, ...at, timer, cells: this.splash(at.x, at.y, k.range, k.chili).map((s) => key(s.x, s.y)) };
+      return { k, ...at, timer, cells: this.splash(at.x, at.y, k.range, open(timer)).map((s) => key(s.x, s.y)) };
     };
     const all = (extra ? [...this.krapfen, extra] : this.krapfen).map((k) => land(k, k.timer));
     const boil = KETTLE - (this.time % KETTLE);
@@ -512,12 +543,11 @@ export class Krapfenkrach implements Game {
       if (a.cells.includes(key(at.x, at.y))) Object.assign(b, land(b.k, a.timer));
     }
     // Was früher platzt, räumt Säcke weg: Spätere spritzen dann weiter.
-    const gone = new Set<number>();
     for (const k of all.sort((a, b) => a.timer - b.timer)) {
-      const cells = this.splash(k.x, k.y, k.k.range, k.k.chili, gone).map((s) => key(s.x, s.y));
+      const cells = this.splash(k.x, k.y, k.k.range, open(k.timer)).map((s) => key(s.x, s.y));
       for (const c of cells) {
         out[c] = Math.min(out[c]!, k.timer);
-        if (this.tiles[c] === "sack") gone.add(c);
+        if (this.tiles[c] === "sack" && !gone.has(c)) gone.set(c, k.timer + CRUMBLE);
       }
     }
     SPIRAL.forEach((pair, n) => {
@@ -527,8 +557,8 @@ export class Krapfenkrach implements Game {
     return out;
   }
 
-  /** Kürzester Weg über Felder, die beim Durchlaufen ungefährlich sind, zum ersten passenden Feld. */
-  private path(dirs: readonly Dir[], from: Spot, pace: number, danger: number[], goal: (x: number, y: number, steps: number) => boolean, spare = 1): { go: Dir; steps: number } | null {
+  /** Kürzester Weg über Felder, die beim Durchlaufen ungefährlich sind, zum ersten passenden Feld. picky: macht um Totenköpfe einen Bogen. */
+  private path(dirs: readonly Dir[], from: Spot, pace: number, danger: number[], goal: (x: number, y: number, steps: number) => boolean, { spare = 1, picky = false } = {}): { go: Dir; steps: number } | null {
     const seen = new Set([key(from.x, from.y)]);
     const queue: { x: number; y: number; n: number; go: Dir | null }[] = [{ ...from, n: 0, go: null }];
     for (const c of queue) {
@@ -536,7 +566,7 @@ export class Krapfenkrach implements Game {
       for (const d of dirs) {
         const x = c.x + d[0];
         const y = c.y + d[1];
-        if (seen.has(key(x, y)) || !this.free(x, y)) continue;
+        if (seen.has(key(x, y)) || !this.free(x, y) || (picky && this.items[key(x, y)] === "totenkopf")) continue;
         const reach = (c.n + 1) * pace;
         // Beim Betreten und Verlassen darf dort nichts platzen; Reste von Marmelade trocknen inzwischen, auch wenn er schon am Feldrand steht.
         const risky = (at: number) => {
@@ -599,46 +629,49 @@ export class Krapfenkrach implements Game {
       return { go: out?.go ?? last ?? [0, 0], fire: false };
     }
     mind.refuge = null;
-    const canLay = this.krapfen.filter((k) => k.owner === player).length < me.load;
-    /** Was ein Krapfen auf diesem Feld bringt: Säcke, oder der Gegner in Reichweite. */
+    const canLay = this.canLay(me, player);
+    const range = this.reach(me);
+    /** Ohne Not nicht über Totenköpfe. */
+    const calm = (goal: (x: number, y: number, steps: number) => boolean) => this.path(dirs, from, pace, danger, goal, { picky: true });
+    /** Was ein Krapfen auf diesem Feld bringt: Säcke und Totenköpfe weg, oder der Gegner in Reichweite. */
     const worth = (x: number, y: number) => {
-      const cells = this.splash(x, y, me.range, me.chili);
-      return cells.filter((s) => this.tiles[key(s.x, s.y)] === "sack").length + (cells.some((s) => s.x === there.x && s.y === there.y) ? 3 : 0);
+      const cells = this.splash(x, y, range);
+      return cells.filter((s) => (this.tiles[key(s.x, s.y)] === "sack" ? !this.crumble[key(s.x, s.y)] : this.items[key(s.x, s.y)] === "totenkopf")).length + (cells.some((s) => s.x === there.x && s.y === there.y) ? 3 : 0);
     };
     const escape = (x: number, y: number) => {
-      const next = this.danger({ x: middle(x, OX), y: middle(y, OY), timer: FUSE, range: me.range, owner: player, roll: null, chili: me.chili });
-      return this.path(dirs, { x, y }, pace, next, (cx, cy) => next[key(cx, cy)] === Infinity, 2.5) !== null;
+      const next = this.danger({ x: middle(x, OX), y: middle(y, OY), timer: FUSE, range, owner: player, roll: null });
+      return this.path(dirs, { x, y }, pace, next, (cx, cy) => next[key(cx, cy)] === Infinity, { spare: 2.5 }) !== null;
     };
     /** Nach einem Krapfen auf diesem Feld käme der Gegner nicht mehr davon. */
     const trap = (x: number, y: number) => {
-      if (!this.splash(x, y, me.range, me.chili).some((s) => s.x === there.x && s.y === there.y)) return false;
-      const next = this.danger({ x: middle(x, OX), y: middle(y, OY), timer: FUSE, range: me.range, owner: player, roll: null, chili: me.chili });
+      if (!this.splash(x, y, range).some((s) => s.x === there.x && s.y === there.y)) return false;
+      const next = this.danger({ x: middle(x, OX), y: middle(y, OY), timer: FUSE, range, owner: player, roll: null });
       return this.path(dirs, there, CELL / this.pace(foe), next, (cx, cy) => next[key(cx, cy)] === Infinity) === null;
     };
     if (canLay && !foe.out && Math.abs(from.x - there.x) + Math.abs(from.y - there.y) < 9 && rnd() < level.trap) {
       if (trap(from.x, from.y) && escape(from.x, from.y)) return { go: [0, 0], fire: true };
-      const ambush = this.path(dirs, from, pace, danger, (x, y, n) => n > 0 && n < 6 && safe(x, y) && trap(x, y) && escape(x, y));
+      const ambush = calm((x, y, n) => n > 0 && n < 6 && safe(x, y) && trap(x, y) && escape(x, y));
       if (ambush) return { go: ambush.go, fire: false };
     }
     const here = worth(from.x, from.y);
     if (canLay && here > 0 && (here < 3 || rnd() < level.attack) && escape(from.x, from.y)) return { go: [0, 0], fire: true };
     // Bald kommen die Bleche: Felder weiter innen aufsuchen.
     if (this.time > RUSH - 500 && trayTime(ORDER[key(from.x, from.y)]!) - this.time < 700) {
-      const inner = this.path(dirs, from, pace, danger, (x, y) => safe(x, y) && ORDER[key(x, y)]! > ORDER[key(from.x, from.y)]! + 3);
+      const inner = calm((x, y) => safe(x, y) && ORDER[key(x, y)]! > ORDER[key(from.x, from.y)]! + 3);
       if (inner) return { go: inner.go, fire: false };
     }
-    const loot = this.path(dirs, from, pace, danger, (x, y, n) => n > 0 && n < 9 && this.items[key(x, y)] !== null && safe(x, y));
+    const loot = calm((x, y, n) => n > 0 && n < 9 && this.items[key(x, y)] !== null && safe(x, y));
     if (loot) return { go: loot.go, fire: false };
     if (canLay) {
-      const spot = this.path(dirs, from, pace, danger, (x, y, n) => n > 0 && safe(x, y) && worth(x, y) > 0);
+      const spot = calm((x, y, n) => n > 0 && safe(x, y) && worth(x, y) > 0);
       if (spot) return { go: spot.go, fire: false };
     }
-    const hunt = this.path(dirs, from, pace, danger, (x, y, n) => n > 0 && safe(x, y) && Math.abs(x - there.x) + Math.abs(y - there.y) < 3);
+    const hunt = calm((x, y, n) => n > 0 && safe(x, y) && Math.abs(x - there.x) + Math.abs(y - there.y) < 3);
     if (hunt && rnd() < level.attack) return { go: hunt.go, fire: false };
     const stroll = DIRS.filter((d) => {
       const to = { x: from.x + d[0], y: from.y + d[1] };
       const end = this.free(to.x, to.y) ? (this.exit(to.x, to.y) ?? to) : null;
-      return end && safe(to.x, to.y) && safe(end.x, end.y);
+      return end && this.items[key(to.x, to.y)] !== "totenkopf" && safe(to.x, to.y) && safe(end.x, end.y);
     });
     return { go: stroll.length && rnd() < 0.5 ? stroll[Math.floor(rnd() * stroll.length)]! : [0, 0], fire: false };
   }
@@ -704,9 +737,7 @@ export class Krapfenkrach implements Game {
       else if (tile === "blech") paintTray(g, px, py);
       else if (tile === "kessel") paintKettle(g, px, py);
       else if (tile === "sack") {
-        if (look.box === "sack") paintSack(g, px, py, at % 2 === 1);
-        else if (look.box === "kiste") paintCrate(g, px, py);
-        else paintGift(g, px, py, at);
+        if (!this.crumble[at]) this.paintBox(g, at, px, py);
       } else if (this.items[at] && !this.jam[at]) {
         paintCard(g, px, py);
         ICONS[this.items[at]!].draw(g, px + 10, py + 10);
@@ -714,13 +745,28 @@ export class Krapfenkrach implements Game {
     });
   }
 
-  /** Was sich in jedem Bild bewegt: Glut, Laufbänder, Kessel. */
+  private paintBox(g: CanvasRenderingContext2D, at: number, px: number, py: number): void {
+    const { box } = LOOKS[ROOMS[this.room]!.look];
+    if (box === "sack") paintSack(g, px, py, at % 2 === 1);
+    else if (box === "kiste") paintCrate(g, px, py);
+    else paintGift(g, px, py, at);
+  }
+
+  /** Was sich in jedem Bild bewegt: Glut, Laufbänder, Kessel, zerfallende Säcke. */
   private drawMoving(g: CanvasRenderingContext2D): void {
     this.tiles.forEach((tile, at) => {
       const px = OX + (at % COLS) * CELL;
       const py = OY + Math.floor(at / COLS) * CELL;
       if (tile === "ofen") drawGlow(g, px, py, at, this.tick);
-      else if (tile === "kessel") drawBrew(g, px, py, this.tick, KETTLE - (this.time % KETTLE) < SIMMER);
+      else if (this.crumble[at]) {
+        const left = this.crumble[at]! / CRUMBLE;
+        g.save();
+        g.globalAlpha = Math.min(1, left * 1.6);
+        g.translate(px + 10 + Math.sin(this.tick * 1.9) * 0.9, py + 19);
+        g.scale(1 + (1 - left) * 0.15, 0.25 + left * 0.75);
+        this.paintBox(g, at, -10, -19);
+        g.restore();
+      } else if (tile === "kessel") drawBrew(g, px, py, this.tick, KETTLE - (this.time % KETTLE) < SIMMER);
       else if (tile === "" && BELTS[this.floor[at]!]) {
         const [dx, dy] = BELTS[this.floor[at]!]!;
         g.save();
@@ -752,7 +798,7 @@ export class Krapfenkrach implements Game {
 
   draw(g: CanvasRenderingContext2D): void {
     const { look } = ROOMS[this.room]!;
-    this.backdrop.draw(g, `${this.room} ${this.tiles.join()} ${this.items.join()} ${this.jam.map((n) => (n ? 1 : 0)).join("")}`, (b) => this.paintBackdrop(b));
+    this.backdrop.draw(g, `${this.room} ${this.tiles.join()} ${this.items.join()} ${this.jam.map((n, at) => (n ? 1 : this.crumble[at] ? 2 : 0)).join("")}`, (b) => this.paintBackdrop(b));
     this.drawMoving(g);
     drawJam(g, this.jam, COLS, OX, OY);
     if (this.time > KETTLE - SIMMER && KETTLE - (this.time % KETTLE) < SIMMER && this.tick % 12 < 6) for (const at of this.spills()) disc(g, "#e8476a", OX + (at % COLS) * CELL + 10, OY + Math.floor(at / COLS) * CELL + 10, 3);
@@ -760,7 +806,7 @@ export class Krapfenkrach implements Game {
       const hot = k.timer < 50;
       const puff = Math.sin(this.tick / (hot ? 3 : 8));
       disc(g, "rgb(50 20 40 / 0.3)", k.x + 0.8, k.y + 7, 8, 2.2);
-      drawKrapfen(g, k.x, k.y - puff * 0.3, 1.02 + puff * (hot ? 0.1 : 0.05), { chili: k.chili ?? false, flash: hot && this.tick % 8 < 4 });
+      drawKrapfen(g, k.x, k.y - puff * 0.3, 1.02 + puff * (hot ? 0.1 : 0.05), { flash: hot && this.tick % 8 < 4 });
     }
     // Wohin das nächste Blech kommt
     const next = SPIRAL[this.trays];
@@ -779,8 +825,7 @@ export class Krapfenkrach implements Game {
       const b = this.bakers[i];
       if (b.out) continue;
       disc(g, "rgb(50 20 40 / 0.3)", b.x + 0.6, b.y + 8.4, 7, 2.2);
-      if (b.safe > 0 && b.safe % 8 < 3) continue;
-      drawBaker(g, i, b.x, b.y + 9, 0.95, { dir: b.dir, step: b.step, apron: b.apron, cream: b.slow > 0 });
+      drawBaker(g, i, b.x, b.y + 9, 0.95, { dir: b.dir, step: b.step, sick: b.sick > 0 && (b.sick > 90 ? b.sick % 24 < 16 : b.sick % 8 < 4) });
     }
     this.fx.draw(g);
     if (look === "advent") for (let n = 0; n < 24; n++) disc(g, "#ffffff", (n * 57 + Math.sin(this.tick / 40 + n) * 9) % W, (n * 41 + this.tick * (0.3 + (n % 3) * 0.15)) % H, 0.8 + (n % 3) * 0.3);

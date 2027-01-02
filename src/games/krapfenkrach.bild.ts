@@ -225,7 +225,7 @@ export function paintWall(g: G, look: Look, w: number, h: number, lights: boolea
 }
 
 /** Krapfen um (x, y). hot: 0 ruhig bis 1 kurz vor dem Platzen. */
-export function drawKrapfen(g: G, x: number, y: number, scale: number, { chili = false, flash = false } = {}): void {
+export function drawKrapfen(g: G, x: number, y: number, scale: number, { flash = false } = {}): void {
   at(g, x, y, () => {
     g.scale(scale, scale);
     disc(g, INK, 0, 0, 8.3, 7.5);
@@ -235,11 +235,10 @@ export function drawKrapfen(g: G, x: number, y: number, scale: number, { chili =
     g.fill();
     // Heller Rand vom Ausbacken
     shape(g, "#ffe3ad", "M-7.5 .2 C-5 2.9 5 2.9 7.5 .2 L7.3 1.9 C5 4.6 -5 4.6 -7.3 1.9 Z");
-    // Zuckerguss, scharf mit Chili
-    shape(g, chili ? "#ff6a4a" : "#fffaf0", "M-6.6 -1.4 C-6.4 -5 -3 -6.6 0 -6.6 C3 -6.6 6.4 -5 6.6 -1.4 C5.9 .6 4.6 -.6 3.6 .4 C2.4 1.6 1.4 -.2 0 .7 C-1.4 1.7 -2.4 -.2 -3.6 .5 C-4.8 1.2 -6 .4 -6.6 -1.4 Z");
+    // Zuckerguss
+    shape(g, "#fffaf0", "M-6.6 -1.4 C-6.4 -5 -3 -6.6 0 -6.6 C3 -6.6 6.4 -5 6.6 -1.4 C5.9 .6 4.6 -.6 3.6 .4 C2.4 1.6 1.4 -.2 0 .7 C-1.4 1.7 -2.4 -.2 -3.6 .5 C-4.8 1.2 -6 .4 -6.6 -1.4 Z");
     disc(g, "#8f0c30", 0.6, -3.5, 2.2, 1.4);
     disc(g, "#d8234f", 0.4, -3.8, 1.5, 0.8);
-    if (chili) for (const [dx, dy, a] of [[-3.8, -2.6, 0.6], [3.9, -2.4, 2.4], [-0.6, -1.1, 0.1]] as const) line(g, "#8f1206", 0.9, [dx, dy], [dx + Math.cos(a) * 1.4, dy + Math.sin(a) * 1.4]);
     line(g, "rgb(255 255 255 / 0.85)", 1.1, [-4.7, -3], [-3, -4.7]);
     if (flash) {
       g.globalAlpha = 0.6;
@@ -288,10 +287,11 @@ export function drawJam(g: G, wet: readonly number[], cols: number, ox: number, 
   });
 }
 
-export interface Pose { dir: readonly [number, number]; step: number; apron?: boolean; cream?: boolean; jump?: boolean }
+export interface Pose { dir: readonly [number, number]; step: number; sick?: boolean; jump?: boolean }
 
 /** Bäcker, die Füße auf (x, y). Rot trägt eine hohe Haube, Blau eine flache Mütze. */
-export function drawBaker(g: G, team: PlayerIndex, x: number, y: number, scale: number, { dir, step, apron, cream, jump }: Pose): void {
+export function drawBaker(g: G, team: PlayerIndex, x: number, y: number, scale: number, { dir, step, sick, jump }: Pose): void {
+  const skin = sick ? "#a9c25c" : "#f6c29a";
   const color = TEAM[team];
   const dark = ["#94190b", "#14307a"][team]!;
   const swing = Math.sin(step / 4.5);
@@ -312,7 +312,7 @@ export function drawBaker(g: G, team: PlayerIndex, x: number, y: number, scale: 
       line(g, INK, 3.9, [s * 4.6, -7.6], [s * 6.6, -5.4 + lift]);
       line(g, "#fffdf0", 2.5, [s * 4.6, -7.6], [s * 6.6, -5.4 + lift]);
       disc(g, INK, s * 6.9, -4.6 + lift, 1.9);
-      disc(g, "#f6c29a", s * 6.9, -4.6 + lift, 1.35);
+      disc(g, skin, s * 6.9, -4.6 + lift, 1.35);
     };
     if (back) for (const s of [-1, 1]) arm(s);
     // Kittel und Schürze
@@ -324,22 +324,18 @@ export function drawBaker(g: G, team: PlayerIndex, x: number, y: number, scale: 
     } else {
       pill(g, fade(g, 0, -8, 0, -2, color, dark), -3.5 + look * 0.5, -7.6, 7, 5.6, [1, 1, 2.2, 2.2]);
       disc(g, "rgb(255 255 255 / 0.85)", look * 0.6, -4.6, 1, 0.8);
-      if (apron) {
-        pill(g, "#fffdf0", -4.4, -8.2, 8.8, 6.4, 1.8);
-        for (const k of [-3.2, -0.9, 1.4]) rect(g, "#4a86f0", k, -8, 1.5, 6);
-      }
       for (const s of [-1, 1]) arm(s);
     }
     // Kopf
     disc(g, INK, 0, -14, 6.5, 5.9);
-    disc(g, "#f6c29a", 0, -14, 5.75, 5.15);
+    disc(g, skin, 0, -14, 5.75, 5.15);
     if (back) {
       g.fillStyle = "#8a4a1c";
       g.beginPath();
       g.ellipse(0, -14, 5.75, 5.15, 0, 0, 7);
       g.fill();
       disc(g, "#a8622c", -1.6, -14.8, 2, 2.4);
-      pill(g, "#f6c29a", -2.6, -10.3, 5.2, 1.4, 0.7);
+      pill(g, skin, -2.6, -10.3, 5.2, 1.4, 0.7);
     } else {
       for (const s of [-1, 1]) {
         disc(g, "#f0937a", s * 3.7 + look * 0.7, -12.4, 1.15, 0.8);
@@ -367,9 +363,5 @@ export function drawBaker(g: G, team: PlayerIndex, x: number, y: number, scale: 
     }
     pill(g, INK, -5.7, -18.9, 11.4, 3.1, 1.3);
     pill(g, color, -5, -18.3, 10, 1.9, 0.9);
-    if (cream) for (const [cx, cy, r] of [[-4.6, -1.2, 2.6], [0, -0.4, 2.9], [4.6, -1.2, 2.6]] as const) {
-      disc(g, "#b6c7d4", cx, cy + 0.5, r, r * 0.8);
-      disc(g, "#ffffff", cx, cy, r, r * 0.75);
-    }
   });
 }

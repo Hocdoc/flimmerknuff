@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { IDLE, type PlayerInput, type Skill } from "../src/game";
-import { COLS, EXTRAS, FUSE, KETTLE, Krapfenkrach, ROOMS, ROWS } from "../src/games/krapfenkrach";
+import { COLS, EXTRAS, FUSE, ILL_TIME, ILLS, KETTLE, Krapfenkrach, ROOMS, ROWS } from "../src/games/krapfenkrach";
 import { seeded } from "../src/lockstep";
 
 const options = (seed = 1, skill: Skill = 1) => ({ players: 2 as const, skill, sound: () => {}, random: seeded(seed) });
@@ -24,9 +24,9 @@ const give = (game: Krapfenkrach, extra: (typeof EXTRAS)[number]) => {
 };
 
 describe("Krapfenkrach, Ausbau", () => {
-  it("hat zwölf Backstuben und sieben Extras", () => {
+  it("hat zwölf Backstuben und drei Extras", () => {
     expect(new Set(ROOMS.map((r) => r.name)).size).toBe(12);
-    expect(new Set(EXTRAS).size).toBe(7);
+    expect(EXTRAS).toEqual(["krapfen", "marmelade", "totenkopf"]);
     for (const { name, rows } of ROOMS) for (const row of rows) expect(row, name).toMatch(/^[.OKgL<>v^]{15}$/);
   });
   it("lässt jede Backstube auch um die Kessel herum zusammenhängen und dreht Laufbänder mit", () => {
@@ -55,29 +55,48 @@ describe("Krapfenkrach, Ausbau", () => {
     }
     expect(rooms.size).toBe(ROOMS.length);
   });
-  it("spritzt mit Chili durch Säcke hindurch", () => {
+  it("gibt mit den guten Extras einen Krapfen mehr und ein Feld mehr Reichweite", () => {
     const game = empty();
-    game.tiles[at(6, 5)] = game.tiles[at(7, 5)] = "sack";
-    game.krapfen = [krapfen(5, 5, { timer: 1, range: 3, chili: true })];
-    run(game, 1);
-    expect([6, 7, 8].map((x) => game.tiles[at(x, 5)] === "" && game.jam[at(x, 5)]! > 0)).toEqual([true, true, true]);
+    give(game, "krapfen");
+    give(game, "marmelade");
+    expect(game.bakers[0]).toMatchObject({ load: 2, range: 3, ill: null });
   });
-  it("fängt mit der Schürze genau einen Spritzer ab", () => {
+  it("macht mit dem Totenkopf eine Weile krank", () => {
     const game = empty();
-    give(game, "schuerze");
-    game.jam[at(0, 0)] = 28;
-    run(game, 40);
-    expect(game.bakers[0]).toMatchObject({ out: false, apron: false });
-    run(game, 60);
-    game.jam[at(0, 0)] = 28;
+    give(game, "totenkopf");
+    expect(ILLS).toContain(game.bakers[0].ill);
+    game.bakers[0].ill = "lahm";
+    run(game, ILL_TIME - 1);
+    expect(game.bakers[0].ill).toBe("lahm");
     run(game, 1);
-    expect(game.bakers[0].out).toBe(true);
+    expect(game.bakers[0].ill).toBe(null);
   });
-  it("bremst mit Sahne den anderen", () => {
+  it("lässt jede Krankheit wirken", () => {
+    const sick = (ill: (typeof ILLS)[number] | null, red: PlayerInput, ticks: number) => {
+      const game = empty();
+      Object.assign(game.bakers[0], { ill, sick: ill ? ILL_TIME : 0, range: 4 });
+      run(game, 1);
+      run(game, ticks, red);
+      return game;
+    };
+    const way = (ill: (typeof ILLS)[number] | null) => sick(ill, { ...IDLE, x: 1 }, 20).bakers[0].x;
+    expect(way("lahm")).toBeLessThan(way(null));
+    expect(way("hastig")).toBeGreaterThan(way(null));
+    const fire = { ...IDLE, fire: true };
+    expect(sick(null, fire, 1).krapfen[0]!.range).toBe(4);
+    expect(sick("kurz", fire, 1).krapfen[0]!.range).toBe(1);
+    expect(sick("klemme", fire, 1).krapfen).toHaveLength(0);
+    expect(sick(null, IDLE, 1).krapfen).toHaveLength(0);
+    expect(sick("durchfall", IDLE, 1).krapfen).toHaveLength(1);
+  });
+  it("steckt bei Berührung an, aus der Ferne nicht", () => {
     const game = empty();
-    give(game, "sahne");
-    for (let i = 0; i < 20; i++) game.update([{ ...IDLE, x: 1 }, { ...IDLE, x: -1 }]);
-    expect(300 - game.bakers[1].x).toBeCloseTo((game.bakers[0].x - 20) * 0.6);
+    Object.assign(game.bakers[0], { ill: "kurz", sick: 100 });
+    run(game, 1);
+    expect(game.bakers[1].ill).toBe(null);
+    Object.assign(game.bakers[1], place(0, 0));
+    run(game, 1);
+    expect(game.bakers[1]).toMatchObject({ ill: "kurz", sick: game.bakers[0].sick });
   });
   it("trägt Krapfen auf dem Laufband davon, auch um die Ecke; der Computer weiß, wohin", () => {
     const game = empty();
@@ -88,12 +107,16 @@ describe("Krapfenkrach, Ausbau", () => {
     run(game, FUSE - 1);
     expect(game.krapfen[0]).toMatchObject(place(6, 6));
   });
-  it("schubst auf Zuckerguss ohne Nudelholz", () => {
+  it("schubst nur auf Zuckerguss", () => {
     const game = empty();
     game.floor[at(2, 0)] = "g";
     game.krapfen = [krapfen(2, 0)];
     run(game, 60, { ...IDLE, x: 1 });
     expect(game.krapfen[0]!.x).toBeGreaterThan(100);
+    const plain = empty();
+    plain.krapfen = [krapfen(2, 0)];
+    run(plain, 60, { ...IDLE, x: 1 });
+    expect(plain.krapfen[0]).toMatchObject(place(2, 0));
   });
   it("bringt mit dem Speisenaufzug ans andere Ende, und nicht gleich wieder zurück", () => {
     const game = empty();
