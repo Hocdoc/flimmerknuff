@@ -163,6 +163,48 @@ export const SONGS: Record<GameId, Song> = {
     a: "1-3-5-6- a-6-5-3- 4-6-a-b- d-b-a-6- 5-3-1-3- 2-5-7--- 6-4-a--- 1---5---",
     b: "c-ca--5- 3-5-a--- d-da--6- 4-6-a--- e-c-a-c- b-7-5--- a-6-4--- a-------",
   },
+  strudelsturz: {
+    name: t("Teigtanz", "Dough Dance"),
+    bpm: 128, root: 55, scale: "dur", chords: "14151451", bass: "r..fr..fr..fr.o.", drums: "k..hs.h.k.khs.hh",
+    a: "5-3-1-3- 6-4-a-6- 5-a-5-3- 7---5-2- 3-5-a-5- 6-a-d-a- b-7-5-7- a---5---",
+    b: "c-c-a-5- a-6-4-6- 5-a-c-a- b-7-5--- e-c-a-c- d-a-6-a- 7-b-g-b- a-------",
+  },
+  kellergeister: {
+    name: t("Spuk im Weinkeller", "Wine Cellar Haunting"),
+    bpm: 104, root: 52, scale: "moll", chords: "11651146", bass: "r...r.f.r...o.f.", drums: "k...s..hk.k.s.h.",
+    a: "1---3-5- 5-4-3--- a-6-3-1- 7-5-2--- 1-3-5-a- c-a-5--- 6---4-1- a-6-3---",
+    b: "a-b-c--- c-b-a-5- 6-a-c-a- b---7-5- e-d-c-b- a-c-5--- d-c-a-6- c---a-6-",
+  },
+  seilschaft: {
+    name: t("Am langen Seil", "On a Long Rope"),
+    bpm: 116, root: 57, scale: "dur", chords: "15641564", bass: "r...o...r.f.o...", drums: "k.h.s.h.k.hhs.h.",
+    a: "1-3-5--- 5-7-b--- a-6-3-6- 6-4-1--- 3-5-a--- b-7-5-7- 6-a-c-a- a---6---",
+    b: "e---c-a- b-d-7-5- c-b-a-6- a-6-4--- e-f-e-c- b-d-7--- c-e-a-6- d---a---",
+  },
+  almabtrieb: {
+    name: t("Kuhglocken im Tiefflug", "Low-Flying Cowbells"),
+    bpm: 144, root: 50, scale: "dorisch", chords: "11441145", bass: "r.rrr.r.r.rrr.o.", drums: "k.h.s.h.k.k.s.hs",
+    a: "1-1-3-5- a-5-3--- 4-6-a-6- d-a-6--- 1-3-5-a- c-a-5-3- 4-6-a-d- b-7-5---",
+    b: "c--ca-5- e-c-a--- d--da-6- a-6-4--- c-e-c-a- 5-a-c-e- d-c-a-6- 7-b-5---",
+  },
+  wirtshausrunde: {
+    name: t("Noch eine Runde", "One More Round"),
+    bpm: 146, root: 53, scale: "dur", chords: "15511451", bass: "r...f...r...f...", drums: "k...s.h.k...s.hh",
+    a: "3-3-5-1- 2-5-7--- b-7-5-2- 3-5-1--- 5-5-a-5- 6-4-a-6- 7-b-5-7- a---1---",
+    b: "e-c-a-c- b-d-b-7- 5-7-b-d- c-a-5--- e-e-c-a- d-c-a-6- b-a-7-5- a-------",
+  },
+  flipperl: {
+    name: t("Kugel im Prater", "Funfair Pinball"),
+    bpm: 134, root: 57, scale: "dorisch", chords: "14171451", bass: "r..r..r.o..r..f.", drums: "k.hhs.h.k.hks.hh",
+    a: "1.5.a.5. 6.4.a--- 3.5.c-a. b.7.4.2. 1.5.a.c. d.a.6.4. 5.7.b.7. a---5---",
+    b: "a.c.e-c. d.c.a-6. c.a.5-3. 4.7.b-d. e.c.a.5. 6.a.d.a. b.7.5.7. a-------",
+  },
+  schneckenpost: {
+    name: t("Eilsendung", "Express Delivery"),
+    bpm: 92, root: 60, scale: "dur", chords: "16251645", bass: "r.....f.r...o...", drums: "k.....h.s...h...",
+    a: "5---3-1- 6---3--- 4---6-a- 7-5-2--- 3---5-a- c---a-6- a-6-4--- 5---7---",
+    b: "a---c-a- 6-a-c--- d---6-4- b-a-7-5- e-c-a-5- a---6-3- d-c-a--- b---5---",
+  },
 };
 
 export const compact = (melody: string) => melody.replaceAll(" ", "");

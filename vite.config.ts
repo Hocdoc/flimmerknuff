@@ -10,10 +10,10 @@ const MARK = "<!-- Kopfdaten -->";
 
 /** Titel, Beschreibung und Vorschau für WhatsApp und Co.; ohne Spiel für die Startseite. */
 function head(game?: GameInfo): string {
-  const title = game ? `${game.name} – Flimmerknuff` : "Flimmerknuff: zweiundzwanzig Telespiele für eine oder zwei Personen";
+  const title = game ? `${game.name} – Flimmerknuff` : "Flimmerknuff: neunundzwanzig Telespiele für eine oder zwei Personen";
   const text = game
     ? `${game.text.split(". ")[0]!.replace(/\.$/, "")}. Allein oder zu zweit, gleich im Browser spielen.`
-    : "Zweiundzwanzig kleine Telespiele wie früher vor der Flimmerkiste: Motten abwehren, Cowboy-Duell, Mäherrennen, Pinguine schubsen, Knödel verschießen, Kröten über die Straße bringen, Porzellan zerdeppern und mehr. Allein oder zu zweit, am Computer und am Handy.";
+    : "Neunundzwanzig kleine Telespiele wie früher vor der Flimmerkiste: Motten abwehren, Cowboy-Duell, Mäherrennen, Pinguine schubsen, Knödel verschießen, Kröten über die Straße bringen, Porzellan zerdeppern, Geister einsaugen und mehr. Allein oder zu zweit, am Computer und am Handy.";
   const url = game ? `${SITE}${game.id}/` : SITE;
   const image = `${SITE}teilen/${game?.id ?? "start"}.jpg`;
   const og = { type: "website", site_name: "Flimmerknuff", locale: "de_AT", title, description: text, url, image, "image:type": "image/jpeg", "image:width": "1200", "image:height": "630", "image:alt": `Spielbild von ${game?.name ?? "Flimmerknuff"}` };

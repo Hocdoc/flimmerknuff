@@ -121,7 +121,6 @@ header p {
   display: block;
   width: 100%;
   height: 100%;
-  image-rendering: pixelated;
 }
 .knobs {
   display: flex;
@@ -201,15 +200,49 @@ legend {
 }
 .cart canvas {
   width: 100%;
-  image-rendering: pixelated;
   border-radius: 0.2rem;
+}
+/* Zu zweit gegeneinander, zusammen oder um die Wette */
+.pairing {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font: 600 0.9rem/1.2 var(--satz);
+  hyphens: manual;
+}
+.pairing svg {
+  flex: none;
+  width: 1.9rem;
+  height: 1.25rem;
+  padding: 0.15rem 0.2rem;
+  background: var(--creme);
+  border-radius: 0.3rem;
+}
+.pairing .r {
+  fill: var(--rot);
+}
+.pairing .b {
+  fill: var(--blau);
+}
+.start .main .pairing {
+  display: inline-flex;
+  margin-left: 0.6rem;
+  vertical-align: middle;
 }
 /* Ungerade Anzahl: das letzte Modul liegt quer über beide Spalten. */
 .cart:last-child:nth-child(odd) {
   grid-column: 1 / -1;
   grid-template-columns: 1fr 1fr;
-  align-items: center;
   column-gap: 0.9rem;
+}
+.cart:last-child:nth-child(odd) canvas {
+  grid-row: 1 / span 2;
+}
+.cart:last-child:nth-child(odd) > span {
+  align-self: end;
+}
+.cart:last-child:nth-child(odd) .pairing {
+  align-self: start;
 }
 .cart:has(:checked) {
   background-color: var(--rot);

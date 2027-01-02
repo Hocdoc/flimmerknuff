@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { clamp, duelResult, H, W, type Game, type GameOptions, type GameResult, type Hud, type PlayerIndex, type PlayerInput } from "../game";
 import { big, grow, hop, sky } from "../finale";
-import { Backdrop, drawNumber, Particles, rect, Sprite, TEAM } from "../gfx";
+import { disc, drawNumber, FineBackdrop, Particles, pill, rect, Sprite, TEAM } from "../gfx";
 
 /** Gewonnene Runden bis zum Sieg. */
 export const GOAL = 5;
@@ -183,7 +183,7 @@ export class Rutschruepel implements Game {
   private pause = 0;
   private tick = 0;
   private fx = new Particles();
-  private ice = new Backdrop();
+  private ice = new FineBackdrop();
   private brain = [this.freshMind(), this.freshMind()];
 
   constructor(private o: GameOptions) {
@@ -553,11 +553,13 @@ export class Rutschruepel implements Game {
     const winner = this.score[0] > this.score[1] ? 0 : 1;
     sky(g, ["#131a3c", "#182449", "#1d3057", "#244066"], 150);
     for (let i = 0; i < 40; i++) rect(g, "#dff2f8", (i * 83) % W, (i * 37) % 120, i % 7 ? 1 : 2, i % 7 ? 1 : 2);
-    for (let x = 0; x < W; x += 5) {
-      const y = 34 + Math.sin(x / 34 + t / 40) * 14 + Math.sin(x / 13 - t / 60) * 5;
-      rect(g, "#2f8f7c", x, y, 5, 38);
-      rect(g, "#58c79a", x, y + 6, 5, 18);
-      rect(g, "#a8efc0", x, y + 12, 5, 4);
+    const light = (x: number) => 34 + Math.sin(x / 34 + t / 40) * 14 + Math.sin(x / 13 - t / 60) * 5;
+    for (const [color, top, tall] of [["#2f8f7c50", -6, 52], ["#2f8f7c", 0, 38], ["#58c79a", 6, 18], ["#a8efc0", 12, 4]] as const) {
+      g.fillStyle = color;
+      g.beginPath();
+      for (let x = 0; x <= W; x += 4) g.lineTo(x, light(x) + top);
+      for (let x = W; x >= 0; x -= 4) g.lineTo(x, light(x) + top + tall);
+      g.fill();
     }
     for (const [x, w, h] of [[0, 60, 34], [44, 40, 20], [232, 52, 26], [272, 60, 44]] as const) {
       rect(g, "#8cc4da", x, 150 - h, w, h);
@@ -625,10 +627,9 @@ export class Rutschruepel implements Game {
     for (const s of scene.toSorted((a, b) => a.y - b.y)) s.draw();
     for (const b of this.balls) {
       rect(g, "#a8c8d8", b.x - 3, b.y + 6, 7, 2);
-      rect(g, "#3a6a94", b.x - 4, b.y - 3, 8, 6);
-      rect(g, "#3a6a94", b.x - 3, b.y - 4, 6, 8);
-      rect(g, "#ffffff", b.x - 3, b.y - 3, 6, 6);
-      rect(g, "#a9cfe6", b.x, b.y + 1, 3, 2);
+      disc(g, "#3a6a94", b.x, b.y, 4.2);
+      disc(g, "#a9cfe6", b.x, b.y, 3.4);
+      disc(g, "#ffffff", b.x - 0.6, b.y - 0.6, 2.7);
     }
     this.fx.draw(g);
     // Nachts und im Sturm schneit es, reine Zierde.
@@ -646,10 +647,7 @@ export class Rutschruepel implements Game {
   private drawShadow(g: CanvasRenderingContext2D, w: Spot & { at: number }): void {
     const size = Math.round((1 - w.at / WARN) * 12) + 4;
     g.globalAlpha = 0.35;
-    for (let dy = -size; dy <= size; dy += 2) {
-      const half = Math.sqrt(size * size - dy * dy);
-      rect(g, "#1b2036", w.x - half, w.y + dy * 0.7, half * 2, 2);
-    }
+    disc(g, "#1b2036", w.x, w.y, size, size * 0.7);
     g.globalAlpha = 1;
   }
 
@@ -668,13 +666,21 @@ export class Rutschruepel implements Game {
   private drawFloe(g: CanvasRenderingContext2D): void {
     const left = this.melt.map((m) => m - this.time);
     const [, wave, , ice, print, edge, deep] = LIGHTS[FLOES[this.floe]!.light];
+    const gone = (x: number, y: number) => x < 0 || x >= COLS || !(left[y * COLS + x]! > 0);
+    /** Außenecken der Scholle werden rund: links oben, rechts oben, rechts unten, links unten. */
+    const corners = (i: number, lower = false) => {
+      const x = i % COLS;
+      const y = Math.floor(i / COLS);
+      return ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([dx, dy]) => (gone(x + dx, y) && gone(x, y + dy) && !(lower && dy < 0) ? 3.5 : 0));
+    };
     // Erst die Kante unter dem Eis, dann die Oberfläche
     left.forEach((n, i) => {
       if (n > 0 && !(left[i + COLS]! > 0)) {
         const x = (i % COLS) * TILE;
         const y = (Math.floor(i / COLS) + 1) * TILE;
-        rect(g, edge, x, y, TILE, 4);
-        rect(g, deep, x, y + 4, TILE, 3);
+        // Setzt schon unter der Oberfläche an, damit hinter den runden Ecken Kante zu sehen ist.
+        pill(g, deep, x, y - 4, TILE, 11, corners(i, true));
+        pill(g, edge, x, y - 4, TILE, 8, corners(i, true));
         if (i % 3 === 0) rect(g, edge, x + 2, y + 4, 2, 3);
         rect(g, wave, x - 1, y + 8, TILE + 2, 1);
       }
@@ -684,7 +690,7 @@ export class Rutschruepel implements Game {
       const x = (i % COLS) * TILE;
       const y = Math.floor(i / COLS) * TILE;
       const thin = n < WARN;
-      rect(g, thin ? (n < WARN / 3 ? edge : print) : ice, x, y, TILE, TILE);
+      pill(g, thin ? (n < WARN / 3 ? edge : print) : ice, x, y, TILE, TILE, corners(i));
       if (thin) {
         rect(g, deep, x + 1, y + 2 + (i % 3), 3, 1);
         rect(g, deep, x + 4, y + 3 + (i % 3), 3, 1);
@@ -692,7 +698,10 @@ export class Rutschruepel implements Game {
         return;
       }
       // Heller Schneerand an der Oberkante, Kratzer und Glitzer auf der Fläche
-      if (!(left[i - COLS]! > 0)) rect(g, "#ffffff", x, y, TILE, 2);
+      if (!(left[i - COLS]! > 0)) {
+        const [a, b] = corners(i) as [number, number];
+        pill(g, "#ffffff", x + a / 2, y, TILE - (a + b) / 2, 2, [a / 2, b / 2, 0, 0]);
+      }
       if (i % 7 === 0) rect(g, print, x + 1, y + 3, 5, 1);
       if (i % 11 === 0) rect(g, print, x + 4, y + 5, 3, 1);
       if (i % 17 === 0) rect(g, "#ffffff", x + 3, y + 5, 2, 2);

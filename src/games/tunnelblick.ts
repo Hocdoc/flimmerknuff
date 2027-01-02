@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { angleTo, clamp, duelResult, H, W, type Game, type GameOptions, type GameResult, type Hud, type PlayerIndex, type PlayerInput } from "../game";
 import { big, grow, hop, sky } from "../finale";
-import { drawNumber, drawShot, mirror, Particles, rect, Sprite, TEAM } from "../gfx";
+import { disc as round, drawNumber, drawShot, mirror, Particles, rect, RES, Smooth, Sprite, TEAM } from "../gfx";
 
 export const GOAL = 3;
 /** Fallen beide zugleich, zählt die Runde nicht; nach so vielen Runden ist trotzdem Schluss. */
@@ -178,7 +178,7 @@ const nodeCost = new Uint8Array(NC * NR);
 
 /** Von der Karte Pixel für Pixel gemalt; danach nur noch veränderte Klötzchen. */
 class Ground {
-  readonly canvas = document.createElement("canvas");
+  readonly smooth = new Smooth(MW, MH);
   private g: CanvasRenderingContext2D;
   private inSoil!: Uint32Array;
   private onFloor!: Uint32Array;
@@ -188,14 +188,13 @@ class Ground {
   round = -1;
 
   constructor() {
-    this.canvas.width = MW;
-    this.canvas.height = MH;
-    this.g = this.canvas.getContext("2d")!;
+    this.g = this.smooth.g;
     this.patch = this.g.createImageData(CELL * 3, CELL * 3);
   }
 
   sync(game: Tunnelblick): void {
     if (this.round !== game.round) this.start(game);
+    if (this.done === game.changed.length) return;
     const { changed, cells } = game;
     const size = CELL * 3;
     const data = new Uint32Array(this.patch.data.buffer);
@@ -205,6 +204,7 @@ class Ground {
       const y0 = (Math.floor(i / COLS) - 1) * CELL;
       for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) data[y * size + x] = this.pixel(cells, clamp(x0 + x, 0, MW - 1), clamp(y0 + y, 0, MH - 1));
       this.g.putImageData(this.patch, x0, y0);
+      this.smooth.touch(x0, y0, size, size);
     }
   }
 
@@ -257,6 +257,7 @@ class Ground {
     const data = new Uint32Array(all.data.buffer);
     for (let y = 0, i = 0; y < MH; y++) for (let x = 0; x < MW; x++) data[i++] = this.pixel(cells, x, y);
     this.g.putImageData(all, 0, 0);
+    this.smooth.touch(0, 0, MW, MH);
   }
 
   private pixel(cells: Uint8Array, x: number, y: number): number {
@@ -1337,13 +1338,13 @@ export class Tunnelblick implements Game {
     const m = this.moles[i];
     const cam = this.cams[i]!;
     const bump = this.age > QUAKE && !this.over ? Math.sin(this.tick * 1.7) * 1.2 : 0;
-    const cx = clamp(Math.round(cam.x + bump), 0, MW - v.w);
-    const cy = clamp(Math.round(cam.y - bump), 0, MH - v.h);
+    const cx = clamp(Math.round((cam.x + bump) * RES) / RES, 0, MW - v.w);
+    const cy = clamp(Math.round((cam.y - bump) * RES) / RES, 0, MH - v.h);
     g.save();
     g.beginPath();
     g.rect(v.x, v.y, v.w, v.h);
     g.clip();
-    g.drawImage(this.ground!.canvas, cx, cy, v.w, v.h, v.x, v.y, v.w, v.h);
+    this.ground!.smooth.draw(g, v.x, v.y, cx, cy, v.w, v.h);
     g.translate(v.x - cx, v.y - cy);
     // Nur was im Licht liegt, ist zu sehen.
     const light = this.lightOf(i);
@@ -1684,10 +1685,7 @@ const HEART = new Sprite([".rr.rr.", "rwrrrrr", "rrrrrrr", ".rrrrr.", "..rrr..",
 const BOLT = new Sprite(["...yy", "..yy.", ".yyy.", "yyyyy", ".yyy.", ".yy..", "yy..."], { y: "#ffd23c" });
 
 function disc(g: CanvasRenderingContext2D, x: number, y: number, r: number, color: string): void {
-  for (let dy = -r; dy < r; dy++) {
-    const half = Math.sqrt(r * r - (dy + 0.5) ** 2);
-    rect(g, color, x - half, y + dy, half * 2, 1);
-  }
+  round(g, color, x, y, r);
 }
 
 /** Drei Wagen, vorn die Scheinwerfer. */

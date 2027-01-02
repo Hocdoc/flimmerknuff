@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { clamp, H, pointsResult, W, type Game, type GameOptions, type GameResult, type Hud, type PlayerIndex, type PlayerInput } from "../game";
-import { big, hop } from "../finale";
-import { Backdrop, drawNumber, Particles, rect, Sprite, TEAM } from "../gfx";
+import { big, hop, sky } from "../finale";
+import { Backdrop, cloud, disc as round, drawNumber, Particles, pill, rect, Sprite, TEAM } from "../gfx";
 
 /** Je Schwierigkeit: Pause zwischen zwei Tonnen und ihr Tempo. */
 const LEVELS = [
@@ -515,12 +515,15 @@ export class Dachschaden implements Game {
   ending(g: CanvasRenderingContext2D, time: number, happy: boolean): void {
     const n = this.o.players;
     if (happy) {
-      rect(g, "#ffb87a", 0, 0, W, 90);
-      rect(g, "#ffd29a", 0, 90, W, 110);
+      sky(g, ["#ff9a6a", "#ffb87a", "#ffd29a", "#ffe6b8"], 200);
       rect(g, "#8a6a9a", 0, 200, W, 40);
       for (let i = 0; i < 9; i++) rect(g, "#6a5084", i * 38 - 6, 176 + ((i * 17) % 22), 26, 64);
       for (let k = 0; k < 90; k += 6) {
-        rect(g, k % 12 ? "#b8402a" : "#d4603c", W / 2 - 70 - k * 1.6, 150 + k, 140 + k * 3.2, 6);
+        // Dachziegel in versetzten Reihen mit runden Kanten
+        rect(g, "#8f2f1e", W / 2 - 70 - k * 1.6, 150 + k, 140 + k * 3.2, 6);
+        const wide = 140 + k * 3.2;
+        const n = Math.round(wide / 11);
+        for (let i = 0; i < n; i++) pill(g, (i + k / 6) % 3 ? "#c44c30" : "#d8643e", W / 2 - wide / 2 + (i * wide) / n + 0.3, 149.6 + k, wide / n - 0.6, 6.4, [0, 0, 3, 3]);
       }
       rect(g, "#7a4a2a", 252, 116, 22, 70);
       rect(g, "#5a3015", 248, 112, 30, 7);
@@ -550,11 +553,8 @@ export class Dachschaden implements Game {
 
   /** Himmel, Stadt, Fassade, Leitern und Dächer, das oberste mit oder ohne Loch. */
   private paintBackdrop(g: CanvasRenderingContext2D): void {
-    const { sky, city, front, lamp, style, from, to } = this.house;
-    sky.forEach((c, k) => {
-      rect(g, c, 0, k * 40, W, 40);
-      if (k) for (let x = (k % 2) * 2; x < W; x += 4) rect(g, c, x, k * 40 - 2, 2, 2);
-    });
+    const { sky: colors, city, front, lamp, style, from, to } = this.house;
+    sky(g, colors, colors.length * 40);
     this.paintSky(g);
     for (let i = 0; i < 9; i++) {
       const h = 30 + ((i * 37) % 50);
@@ -605,12 +605,7 @@ export class Dachschaden implements Game {
   /** Sterne, Sonne, Mond, Wolken je nach Haus. */
   private paintSky(g: CanvasRenderingContext2D): void {
     const { style } = this.house;
-    const disc = (cx: number, cy: number, r: number, color: string) => {
-      for (let y = -r; y < r; y++) {
-        const half = Math.round(Math.sqrt(r * r - (y + 0.5) ** 2));
-        rect(g, color, cx - half, cy + y, half * 2, 1);
-      }
-    };
+    const disc = (x: number, y: number, r: number, color: string) => round(g, color, x, y, r);
     if (style === "ziegel" || style === "stein") for (let i = 0; i < 30; i++) rect(g, style === "stein" ? "#6a6a94" : "#a8b4d8", (i * 71) % W, (i * 29) % 110, 1, 1);
     if (style === "ziegel") {
       disc(62, 24, 11, "#f4ecd0");
@@ -634,9 +629,7 @@ export class Dachschaden implements Game {
       for (const [x, y, w] of [[96, 18, 40], [226, 14, 34], [20, 66, 30], [270, 92, 40]] as const) {
         g.globalAlpha = style === "stein" ? 0.5 : 0.55;
         const c = style === "stein" ? "#5c5c80" : style === "traeger" ? "#ffb48a" : "#ffffff";
-        rect(g, c, x, y, w, 6);
-        rect(g, c, x + 6, y - 4, w - 16, 4);
-        rect(g, c, x - 5, y + 3, w + 10, 4);
+        cloud(g, x - 5, y + 7, w + 10, c);
         g.globalAlpha = 1;
       }
   }

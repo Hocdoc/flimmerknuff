@@ -662,14 +662,17 @@ export class Weltraumschrott implements Game {
 
 /** Scheibe aus Klötzchen; paint bestimmt die Farbe nach dem Abstand zur Mitte. */
 function disc(g: CanvasRenderingContext2D, x: number, y: number, r: number, paint: (dx: number, dy: number) => string): void {
-  for (let dy = -r; dy < r; dy += 2) for (let dx = -r; dx < r; dx += 2) if ((dx + 1) ** 2 + (dy + 1) ** 2 < r * r) rect(g, paint(dx, dy), x + dx, y + dy, 2, 2);
+  for (let dy = -r; dy < r; dy++) for (let dx = -r; dx < r; dx++) if ((dx + 0.5) ** 2 + (dy + 0.5) ** 2 < r * r) rect(g, paint(dx, dy), x + dx, y + dy, 1, 1);
 }
 
-/** Kugel mit Licht von links oben, die Farben von hell nach dunkel mit gerasterten Übergängen. */
+/** Kugel mit Licht von links oben, die Farben von hell nach dunkel mit weichen Übergängen. */
 function ball(g: CanvasRenderingContext2D, x: number, y: number, r: number, colors: readonly string[], stripes = 0): void {
   disc(g, x, y, r, (dx, dy) => {
-    const shade = ((dx + dy) / r + 1.1) / 2.3 + (((dx + dy) / 2) & 1 ? 0.07 : 0) + (stripes && Math.sin(dy / stripes) > 0.4 ? 0.14 : 0);
-    return colors[clamp(Math.floor(shade * colors.length), 0, colors.length - 1)]!;
+    const shade = ((dx + dy) / r + 1.1) / 2.3 + (stripes ? Math.max(0, Math.sin(dy / stripes)) * 0.12 : 0);
+    const at = clamp(shade * colors.length - 0.5, 0, colors.length - 1);
+    const k = Math.min(Math.floor(at), colors.length - 2);
+    const part = (n: number) => Math.round(parseInt(colors[k]!.slice(n, n + 2), 16) * (k + 1 - at) + parseInt(colors[k + 1]!.slice(n, n + 2), 16) * (at - k));
+    return `rgb(${part(1)} ${part(3)} ${part(5)})`;
   });
 }
 

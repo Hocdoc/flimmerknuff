@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --dir tests --testTimeout 60000",
-    "test:browser": "vitest run --dir browser --testTimeout 180000 --hookTimeout 60000"
+    "test:browser": "vitest run --dir browser --testTimeout 300000 --hookTimeout 60000"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

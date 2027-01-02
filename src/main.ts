@@ -3,7 +3,8 @@ import "@fontsource-variable/familjen-grotesk/wght.css";
 import "./style.css";
 import { H, IDLE, W, type Game, type PlayerIndex, type Skill } from "./game";
 import { Finale } from "./finale";
-import { GAMES, type GameId, type GameInfo } from "./games";
+import { fine } from "./gfx";
+import { GAMES, type GameId, type GameInfo, type Pairing } from "./games";
 import { english, t } from "./i18n";
 import { Daydreamer } from "./computer";
 import { clearInput, listenKeys, listenPad, readInput } from "./input";
@@ -14,7 +15,7 @@ import { playSound, rewindTune, setMuted, setTune, unlockSound } from "./sound";
 
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const canvas = $<HTMLCanvasElement>("#canvas");
-const g = canvas.getContext("2d")!;
+const g = fine(canvas);
 const hud = $(".hud");
 const overlay = $(".overlay");
 const pads = [...document.querySelectorAll<HTMLElement>(".pad")];
@@ -91,6 +92,7 @@ function choose(next: GameInfo): void {
   for (const el of document.querySelectorAll<HTMLElement>("#fire, #fire-label, .fire")) el.hidden = !info.fire;
   $("[data-players='1'] small").textContent = info.one;
   $("[data-players='2'] small").textContent = info.two;
+  $("[data-players='2'] .pairing svg").replaceWith(pairingBadge(info.pairing).firstElementChild!);
   $("#online").hidden = !info.online || !onlineReady;
   canvas.setAttribute("aria-label", t(`Spielbild von ${info.name}`, `${info.name} game screen`));
   showRecords();
@@ -345,6 +347,8 @@ function drawNoise(): void {
 const TICK = 1000 / 60;
 let last = 0;
 let debt = 0;
+/** Das stehende Bild ist schon gemalt. */
+let resting = false;
 function frame(now: number): void {
   requestAnimationFrame(frame);
   syncTune();
@@ -359,9 +363,29 @@ function frame(now: number): void {
     else step();
   }
   if (!moved) return;
-  if (flicker > 0) return drawNoise();
-  (finale ?? game).draw(g);
+  if (flicker > 0) {
+    resting = false;
+    return drawNoise();
+  }
+  // In der Pause und im Ergebnisfenster steht das Bild: einmal malen genügt.
+  const rest = mode === "paused" || mode === "over";
+  if (!rest || !resting) (finale ?? game).draw(g);
+  resting = rest;
   if (mode !== "demo") updateHud();
+}
+
+/** Zeichen für das Spiel zu zweit, Rot und Blau: Pfeile aufeinander zu, Herz aus zwei Hälften, zwei Zielfahnen. */
+const PAIRINGS: Record<Pairing, readonly [name: string, red: string, blue: string]> = {
+  gegen: [t("Gegeneinander", "Versus"), "M1 5h6V1.5L12.5 8 7 14.5V11H1z", "M23 5h-6V1.5L11.5 8 17 14.5V11h6z"],
+  zusammen: [t("Zusammen", "Together"), "M12 15C5 10.5 2.5 8 2.5 5A4.5 4.5 0 0 1 12 3.5z", "M12 15c7-4.5 9.5-7 9.5-10A4.5 4.5 0 0 0 12 3.5z"],
+  wette: [t("Um die Wette", "Race"), "M1.5 1h2v1H11L9 5l2 3H3.5v7h-2z", "M13 1h2v1h7.5l-2 3 2 3H15v7h-2z"],
+};
+function pairingBadge(kind: Pairing): HTMLElement {
+  const [name, red, blue] = PAIRINGS[kind];
+  const badge = document.createElement("small");
+  badge.className = "pairing";
+  badge.innerHTML = `<svg viewBox="0 0 24 16" aria-hidden="true"><path class="r" d="${red}"/><path class="b" d="${blue}"/></svg><span>${name}</span>`;
+  return badge;
 }
 
 // Spielmodule im Regal
@@ -383,31 +407,26 @@ for (const item of GAMES) {
     if (top < 0 || bottom > innerHeight) $(".start").scrollIntoView({ block: "start", behavior: calm.matches ? "auto" : "smooth" });
   });
   const picture = document.createElement("canvas");
-  picture.width = 120;
-  picture.height = 52;
   picture.setAttribute("aria-hidden", "true");
   const name = document.createElement("span");
   name.textContent = item.name;
   const best = document.createElement("small");
   best.className = "best";
-  label.append(input, picture, name, best);
+  label.append(input, picture, name, pairingBadge(item.pairing), best);
   carts.append(label);
 }
 
 /** Etiketten: Ausschnitte aus echten Spielbildern. */
 function drawLabels(): void {
-  const crop = { mottenkugel: [28, 22], querschlaeger: [32, 110], kettenknall: [10, 94], maehdrama: [100, 94], nummernnatter: [58, 110], rutschruepel: [62, 92], mondmoebel: [100, 2], krapfenkrach: [10, 10], porzellanpanik: [100, 34], knoedelkanone: [0, 150], rasenrowdys: [100, 6], flatterzank: [60, 124], kroetenwanderung: [40, 188], dachschaden: [0, 40], watschentennis: [0, 90], weltraumschrott: [100, 94], schafskoepfe: [100, 84], gartenzwergkrieg: [14, 108], wuchtbrumme: [100, 98], tunnelblick: [8, 76], kanalratten: [0, 1], kaffeefahrt: [48, 148] } as const;
-  const full = document.createElement("canvas");
-  full.width = W;
-  full.height = H;
-  const f = full.getContext("2d")!;
+  const crop = { mottenkugel: [28, 22], querschlaeger: [32, 110], kettenknall: [10, 94], maehdrama: [100, 94], nummernnatter: [58, 110], rutschruepel: [62, 92], mondmoebel: [100, 2], krapfenkrach: [10, 10], porzellanpanik: [100, 34], knoedelkanone: [0, 150], rasenrowdys: [100, 6], flatterzank: [60, 124], kroetenwanderung: [40, 188], dachschaden: [0, 40], watschentennis: [0, 90], weltraumschrott: [100, 94], schafskoepfe: [100, 84], gartenzwergkrieg: [14, 108], wuchtbrumme: [100, 98], tunnelblick: [8, 76], kanalratten: [0, 1], kaffeefahrt: [48, 148], strudelsturz: [100, 26], kellergeister: [20, 172], seilschaft: [100, 108], almabtrieb: [10, 84], wirtshausrunde: [200, 80], flipperl: [100, 94], schneckenpost: [36, 84] } as const;
   // Eines nach dem anderen, damit die Seite dazwischen auf Eingaben reagiert.
   const next = (n: number) => {
     const item = GAMES[n];
     if (!item) return;
-    item.create({ skill: 1, players: 2, sound: () => {}, random: Math.random }).draw(f);
     const [x, y] = crop[item.id];
-    $<HTMLCanvasElement>(`.cart.${item.id} canvas`).getContext("2d")!.drawImage(full, x, y, 120, 52, 0, 0, 120, 52);
+    const label = fine($<HTMLCanvasElement>(`.cart.${item.id} canvas`), 120, 52);
+    label.translate(-x, -y);
+    item.create({ skill: 1, players: 2, sound: () => {}, random: Math.random }).draw(label);
     setTimeout(next, 0, n + 1);
   };
   setTimeout(next, 0, 0);
@@ -571,7 +590,7 @@ useTouch(matchMedia("(pointer: coarse)").matches);
 addEventListener("pointerdown", (e) => e.pointerType === "touch" && useTouch(true), true);
 
 if (english) {
-  if (!linked) document.title = "Flimmerknuff: twenty-two retro video games for one or two players";
+  if (!linked) document.title = "Flimmerknuff: twenty-nine retro video games for one or two players";
   $(".hud .fullscreen").setAttribute("aria-label", "Fullscreen");
   $("#quit").setAttribute("aria-label", "All games");
 }

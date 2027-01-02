@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { angleTo, clamp, duelResult, H, W, type Game, type GameOptions, type GameResult, type Hud, type PlayerIndex, type PlayerInput } from "../game";
 import { big, grow, hop, sky, smoke } from "../finale";
-import { Backdrop, drawNumber, Particles, rect, Sprite, TEAM } from "../gfx";
+import { Backdrop, disc, drawNumber, Particles, rect, Sprite, TEAM } from "../gfx";
 
 /** Dauer einer Halbzeit und der Verlängerung mit goldenem Tor. */
 export const HALF_TIME = 75 * 60;
@@ -170,13 +170,6 @@ const CROWD = [
 /** Von vorn, für die Schlussszene. */
 const FRONT = TEAM.map((c, i) => new Sprite(["...k......k...", "....k....k....", ".....kkkk.....", "....kkkkkk....", "ww..kwkkwk..ww", "wwwwkkkkkkwwww", "wwwwyyyyyywwww", ".wwyyyyyyyyww.", "...cclccccc...", "...kkkkkkkk...", "..cclccccccc..", "..kkkkkkkkkk..", "...ccccccc....", "....wwwwww....", ".....k..k....."], { k: "#1f1420", w: "#f4f8ff", y: "#ffd23c", c, l: LIGHT[i]! }));
 const CUP = new Sprite(["yyyyyyyyy", "y.yywyy.y", "y.yywyy.y", ".yyywyyy.", "...yyy...", "....y....", "...yyy...", "..ooooo.."], { y: "#ffc83c", w: "#fff6d0", o: "#a8602a" });
-
-function disc(g: CanvasRenderingContext2D, color: string, x: number, y: number, r: number, ry = r): void {
-  for (let dy = -Math.ceil(ry); dy < ry; dy++) {
-    const half = Math.sqrt(Math.max(0, 1 - ((dy + 0.5) / ry) ** 2)) * r;
-    if (half >= 0.5) rect(g, color, x - half, y + dy, half * 2, 1);
-  }
-}
 
 function drawBall(g: CanvasRenderingContext2D, x: number, y: number, r: number, spin: number): void {
   disc(g, "#6b3a0c", x, y, r + 1.4);

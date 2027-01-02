@@ -1,0 +1,23 @@
+/** Zimmer der Schneckenpost, eigens erzeugt. # Regal, $ Paket, o Platz, * Paket am Platz, @ Schnecke, + Schnecke am Platz. way: ein Lösungsweg. */
+export const ROOMS: readonly { rows: readonly string[]; way: string }[] = [
+  { rows: ["#########","#.......#","##..###.#","##....$@#","##......#","#..###..#","#.##....#","#.##o...#","#########"], way: "LLLDLLUURDLDRRRURDDDRDLL" },
+  { rows: ["#########","####.##.#","###.....#","#@$.....#","#.$#....#","#..#o...#","#.#.o.###","#......##","#########"], way: "RRURDDDUULLLDDRULURRURDD" },
+  { rows: ["#########","#.......#","##..###.#","##..##.##","##...$@##","#.#$..###","#...oo..#","#.......#","#########"], way: "LDLDLUULUURDDDRDDLLURRURULDLULUURDDDRDDLLUR" },
+  { rows: ["#########","#....o..#","#....o#.#","#.$..##.#","#.##....#","#.##.#..#","###.$#..#","##..@#..#","#########"], way: "UUURRRUUULLLLLLDDRURRRURRDDDLLLUDRRRUUULLLLLDDRURURRRDDDLLLUULUR" },
+  { rows: ["#########","#.#..@..#","#.#..$$.#","#.##..$.#","#o......#","#o......#","#o.#.##.#","#....####","#########"], way: "DDDRDLLLLULDRRRRRRUULRUULLDDDRDLLLLRRRUUUURDDRDLLLLL" },
+  { rows: ["#########","#....#..#","#...##..#","#..$##..#","#.$.$@#.#","##.oo##.#","##.o....#","#.......#","#########"], way: "LDLLUUDDRRULULLUURRDDDDUULLDRURDLDRUUUULDDLDRURD" },
+  { rows: ["#########","#.....###","#...$####","#....####","#.oo.#..#","#.o..$..#","#.....$.#","#.....@##","#########"], way: "URUULDRDLLLLRRRULLULUUURDDDLLLDDDRRUUDRRULDLDLURRUULRDDLU" },
+  { rows: ["#########","#...###.#","#..o....#","#..o....#","#..o.####","#....####","#.$.$.$@#","#.#.....#","#########"], way: "LDLLUULLLDRURRUDDDRRULDLUDLURUDLULUURURRDLULLDDDRRUURUL" },
+  { rows: ["#########","#...###.#","#oo...#.#","#o....#.#","#....#..#","#.$$.#..#","#.#.$...#","####@##.#","#########"], way: "UUDLURULULLDDRLUURRDLRRDDLURULDLUDLURRRULDLURULRDRRULL" },
+  { rows: ["#########","#......##","#.$.$...#","#.##$...#","####.$###","##.#.@.##","#.o.oo.##","#.o....##","#########"], way: "UURUULDDUULLDRDDDDRDLLRUUUUULULLDRRURDDDDRDLUUURDDLDLRUUUUURDDDLDDDRRUULULD" },
+  { rows: ["#########","#.......#","#.###$$.#","#.#.$@###","#..o.$###","#..o..#.#","#.......#","#o.o....#","#########"], way: "DDDRDLLULLLUUUUURRRRDDDDLDDRRULLLLULDRRRRUUUUURRDLULDDDDLLUURLDLLUUURRRRDDDLDDDRRULDLULUURRDULLDDRDRRULULRDDLUURUL" },
+  { rows: ["#########","#.......#","#.ooo.@.#","####.$$.#","#....#.##","#..$.#..#","#..###..#","#.###...#","#########"], way: "DDDRDDLUUUURUULLLDDRUURRDLDDDUULLDDLULLDDRULURDRRUURRULRDDDRDDLUUUULULLRDDDLLURDRUURULRDRRULL" },
+  { rows: ["#########","#.......#","#.......#","####o#..#","#.o.oo..#","#.$.$.$##","#.###$.##","#####@###","#########"], way: "URUDLURURUULLLDDLDRLULLDRRURUURRRDDLLLRRDDLURURUULLLDDLDRUUURRRDDLLRDDLURUURULLULD" },
+  { rows: ["#########","#.###.###","#.......#","#....oo.#","#....$o##","#.$..#o##","####$#$##","#.....@.#","#########"], way: "UDLLUUULLLDRURRDDDRRUUULUULLLDDDRUUURRDDLRRDDDLLUULLUURURRRDDLUULLDRLLDDRURRLURLDLLURR" },
+  { rows: ["#########","#.......#","#....##o#","#.#.###o#","#.#.$+#o#","#..#.$..#","#..$$...#","###.....#","#########"], way: "DRDDLLURRURUUUULLLLLLDDDDRDRRLLLUUUURRDDRDRRDDLUDLLURDRRRULDLLUURLDDRRRUUUUDDDLDLLUURRDDLULURDRRUUDDLLURDRU" },
+  { rows: ["#########","#....####","#....oo.#","#....oo.#","#.##...##","#.#.$..##","#.$.$$.##","#....@.##","#########"], way: "UUDDLLURLDLLURDRRUUDDLLURURRURDDDLUDLLUURUDLDDRURRUULLUDRRDDLUDLULDLLUUURRRRLLLLDDDRRRRUUDLUDLDLLUUURRURRLLLLDDDDRRRUUULUR" },
+  { rows: ["#########","#..###..#","##.$.$..#","##@$....#","#o##..#.#","#o.o.$#.#","#o....#.#","##....###","#########"], way: "RRDRDLUUURDRRUULDRDLLULDDDRULUURRDLULDDRDLLDDRRULULLDLURRRDLLRRRUULUURRDLULDDRDLLRUULLURRRDRRUULDRDLLULDDRDDLLULRDRRUL" },
+  { rows: ["#########","#.......#","###ooo###","#....o@##","#.....$##","#..$.$..#","#####$..#","####....#","#########"], way: "DDULLDLRURRDLRRDDLLUURUULLLDDRLULLDRRURURRDLLRRDRDDLLUUULULLDDRRURRDRDDLULUDRRULULURDDDLUUDLUDLURUDLU" },
+  { rows: ["#########","#ooo....#","#oo..$$.#","#.####..#","#..##.$##","#.....$@#","#..$###.#","#....##.#","#########"], way: "LLLLLULUURRRURRRDDLULULLLLDDDRDRRRRUUDLDLLLULUURRURRDLLULLDDDRDRRRRUURUULLRRDDLDLDLLLDDRULUULUUURRDRRURRDDLDLDLLDLLUUDDRRULULUUDDRDDLUUUDRDRRRRUUULULRDRRULDLLULRDRRULL" },
+  { rows: ["#########","###..####","#.o.oo..#","#...o##.#","#..###..#","#.$@$..##","#..$.$.##","#...#####","#########"], way: "RDLDLLUUURURRURRRDDLDDLLRRUURUULLLLLLDDDRLDDRUUULUURRRRRRDDLDDLLULRDRRUURUULLLLLLDDRULDDDRURRDLRRRULLDLDLLUURULDDDRULUUUURRLLDDRULDDDRUUDDRRULDLULUURRURLDLLDDRULUURRLLDDRU" },
+];

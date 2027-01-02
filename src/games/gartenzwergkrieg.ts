@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { clamp, duelResult, H, W, type Game, type GameOptions, type GameResult, type Hud, type PlayerIndex, type PlayerInput } from "../game";
 import { big, grow, hop, sky } from "../finale";
-import { Backdrop, drawNumber, mirror, Particles, rect, Sprite, TEAM } from "../gfx";
+import { Backdrop, cloud, disc as round, drawNumber, mirror, Particles, rect, ridge, Smooth, Sprite, TEAM } from "../gfx";
 
 /** So viele Runden braucht es zum Sieg; ohne Entscheidung ist nach MAX_ROUNDS Schluss. */
 export const GOAL = 2;
@@ -63,14 +63,9 @@ const bell = (d: number, wide: number) => Math.exp(-((d / wide) ** 2));
 const oval = (d: number, y: number, cd: number, cy: number, rx: number, ry: number) => ((d - cd) / rx) ** 2 + ((y - cy) / ry) ** 2 < 1;
 const box = (d: number, y: number, a: number, b: number, top: number, low: number) => d >= a && d < b && y >= top && y < low;
 
-const disc = (g: CanvasRenderingContext2D, color: string, x: number, y: number, r: number, flat = 1) => {
-  for (let dy = -r; dy < r; dy++) rect(g, color, x - Math.sqrt(r * r - (dy + 0.5) ** 2), y + dy * flat, Math.sqrt(r * r - (dy + 0.5) ** 2) * 2, 1);
-};
+const disc = (g: CanvasRenderingContext2D, color: string, x: number, y: number, r: number, flat = 1) => round(g, color, x, y, r, r * flat);
 const hills = (g: CanvasRenderingContext2D, color: string, base: number, high: number, wave: number, phase = 0) => {
-  for (let x = 0; x < W; x += 2) {
-    const y = base - (Math.sin(x / wave + phase) + Math.sin(x / (wave * 0.43) + phase * 2) * 0.4) * high;
-    rect(g, color, x, y, 2, H - y);
-  }
+  ridge(g, color, (x) => base - (Math.sin(x / wave + phase) + Math.sin(x / (wave * 0.43) + phase * 2) * 0.4) * high, H);
 };
 const pines = (g: CanvasRenderingContext2D, color: string, base: number, high: number, snow?: string) => {
   for (let x = 6; x < W; x += 23) {
@@ -446,7 +441,7 @@ export class Gartenzwergkrieg implements Game {
   // Nur fürs Bild
   private fx = new Particles();
   private back = new Backdrop();
-  private ground: HTMLCanvasElement | null = null;
+  private ground: Smooth | null = null;
   private dirty: [number, number, number, number] | null = null;
   private hats: { x: number; y: number; team: PlayerIndex }[] = [];
   private shake = 0;
@@ -1401,16 +1396,12 @@ export class Gartenzwergkrieg implements Game {
   // ---- Bild ----
 
   /** Malt den geänderten Teil des Geländes neu. */
-  private paintSoil(): HTMLCanvasElement {
-    if (!this.ground) {
-      this.ground = document.createElement("canvas");
-      this.ground.width = W;
-      this.ground.height = H;
-    }
+  private paintSoil(): Smooth {
+    this.ground ??= new Smooth();
     if (!this.dirty) return this.ground;
     const [x0, y0, x1, y1] = [Math.max(0, this.dirty[0]), Math.max(0, this.dirty[1]), Math.min(W, this.dirty[2]), Math.min(H, this.dirty[3])];
     this.dirty = null;
-    const g = this.ground.getContext("2d")!;
+    const { g } = this.ground;
     const { soil } = GARDENS[this.garden]!;
     const rgb = [soil[0], soil[2], soil[3], soil[4], soil[5], soil[6], soil[1]].map((c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)));
     const img = g.createImageData(x1 - x0, y1 - y0);
@@ -1436,6 +1427,7 @@ export class Gartenzwergkrieg implements Game {
       img.data[i + 3] = 255;
     }
     g.putImageData(img, x0, y0);
+    this.ground.refresh();
     return this.ground;
   }
 
@@ -1448,13 +1440,11 @@ export class Gartenzwergkrieg implements Game {
     });
     if (!garden.night && garden.wind !== 0) for (let i = 0; i < 4; i++) {
       const x = ((((i * 97 + this.tick * this.wind * 0.05) % (W + 60)) + W + 60) % (W + 60)) - 40;
-      rect(g, garden.sky[4]!, x + 2, 35 + i * 12, 34, 5);
-      rect(g, "#ffffff", x, 32 + i * 12, 34, 6);
-      rect(g, "#ffffff", x + 7, 28 + i * 12, 18, 5);
+      cloud(g, x, 38 + i * 12, 38, "#ffffff", garden.sky[4]!);
     }
     g.save();
     if (this.shake) g.translate(Math.round(Math.sin(this.tick * 2.1) * this.shake * 0.2), Math.round(Math.cos(this.tick * 1.7) * this.shake * 0.2));
-    g.drawImage(this.paintSoil(), 0, 0);
+    this.paintSoil().draw(g);
     if (garden.weather) {
       const [color, fall, drift] = garden.weather;
       for (let i = 0; i < 26; i++) {
@@ -1741,7 +1731,6 @@ export class Gartenzwergkrieg implements Game {
 
   /** Die Sieger tanzen um die goldene Gießkanne, die Verlierer stecken im Blumentopf und werden gegossen. */
   ending(g: CanvasRenderingContext2D, time: number, happy: boolean): void {
-    g.imageSmoothingEnabled = false;
     const [a, b] = this.score;
     const winner = a === b ? null : a > b ? 0 : 1;
     sky(g, happy ? ["#5aa2d0", "#7ab6da", "#9acae0", "#bcdce2", "#f4ecc4"] : ["#5c5478", "#7c6c88", "#a48494", "#c8a09c", "#e4c0a4"], 170);

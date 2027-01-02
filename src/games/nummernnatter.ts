@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { duelResult, H, W, type Game, type GameOptions, type GameResult, type Hud, type PlayerIndex, type PlayerInput } from "../game";
 import { grow } from "../finale";
-import { Backdrop, drawNumber, Particles, rect, Sprite, TEAM } from "../gfx";
+import { Backdrop, disc, drawNumber, Particles, pill, rect, Sprite, TEAM } from "../gfx";
 
 const CELL = 12;
 export const COLS = 25;
@@ -447,16 +447,16 @@ export class Nummernnatter implements Game {
     };
     for (let k = Math.floor(n * grow(t)); k > 0; k--) {
       const c = at(k);
-      rect(g, lcd, c.x - 11, c.y - 11, 22, 22);
-      rect(g, color, c.x - 9, c.y - 9, 18, 18);
-      if (k % 2) rect(g, lcd, c.x - 2, c.y - 2, 4, 4);
+      disc(g, lcd, c.x, c.y, 11.5);
+      disc(g, color, c.x, c.y, 9.8);
+      if (k % 2) disc(g, lcd, c.x, c.y, 2.6);
     }
     const head = at(0);
-    rect(g, lcd, head.x - 14, head.y - 14, 28, 28);
-    rect(g, color, head.x - 12, head.y - 12, 24, 24);
+    pill(g, lcd, head.x - 14, head.y - 14, 28, 28, 10);
+    pill(g, color, head.x - 12, head.y - 12, 24, 24, 8);
     for (const dx of [-6, 6]) {
-      rect(g, "#fffdf0", head.x + dx - 3, head.y - 5, 6, 6);
-      if (happy) rect(g, ink, head.x + dx - 1, head.y - 3, 3, 3);
+      disc(g, "#fffdf0", head.x + dx, head.y - 2, 3.8);
+      if (happy) disc(g, ink, head.x + dx + 0.5, head.y - 1.5, 1.9);
       else rect(g, ink, head.x + dx - 3, head.y - 3, 6, 2);
     }
     if (happy) {
@@ -523,8 +523,8 @@ export class Nummernnatter implements Game {
     const tx = OX + this.target.x * CELL;
     const ty = OY + this.target.y * CELL;
     const pulse = this.tick % 40 < 20 ? 1 : 2;
-    rect(g, ink, tx - pulse + 1, ty - pulse + 2, CELL + pulse * 2, CELL + pulse * 2);
-    rect(g, "#fffdf0", tx - pulse, ty - pulse, CELL + pulse * 2, CELL + pulse * 2);
+    pill(g, ink, tx - pulse + 1, ty - pulse + 2, CELL + pulse * 2, CELL + pulse * 2, 3);
+    pill(g, "#fffdf0", tx - pulse, ty - pulse, CELL + pulse * 2, CELL + pulse * 2, 3);
     drawNumber(g, this.number, tx + 6, ty + 6, 2, ink);
 
     if (this.extra && (this.extra.timer > 150 || this.extra.timer % 16 < 10)) {
@@ -552,7 +552,7 @@ export class Nummernnatter implements Game {
     const solid = s.ghost === 0 || (s.ghost < 90 && s.ghost % 16 < 8);
     if (solid) {
       g.globalAlpha = 0.18;
-      for (const c of s.body) rect(g, "#1b0a16", at(c)[0] + 3, at(c)[1] + 4, CELL - 2, CELL - 2);
+      for (const c of s.body) pill(g, "#1b0a16", at(c)[0] + 3, at(c)[1] + 4, CELL - 2, CELL - 2, 4);
     }
     g.globalAlpha = solid ? 1 : 0.5;
     // Der Schwanz wird dünner, Gefressenes beult den Bauch aus.
@@ -563,15 +563,14 @@ export class Nummernnatter implements Game {
       const thin = thinning(n);
       const fat = s.lumps.includes(n) ? 1 : 0;
       const [from, size] = [1 + thin - fat, CELL - 2 - 2 * thin + 2 * fat];
-      rect(g, color, x + from, y + from, size, size);
+      pill(g, color, x + from, y + from, size, size, Math.min(4.5, size / 2));
       // Glieder verbinden, außer über den Bildrand und durch Tunnel hinweg.
       if (next && Math.abs(next.x - c.x) + Math.abs(next.y - c.y) === 1) {
         const slim = thinning(n + 1);
         rect(g, color, x + 1 + slim + ((next.x - c.x) * CELL) / 2, y + 1 + slim + ((next.y - c.y) * CELL) / 2, CELL - 2 - 2 * slim, CELL - 2 - 2 * slim);
       }
       if (n % 2) {
-        rect(g, lcd, x + 5, y + 4, 2, 4);
-        rect(g, lcd, x + 4, y + 5, 4, 2);
+        disc(g, lcd, x + CELL / 2, y + CELL / 2, 1.9);
       }
     });
     g.globalAlpha = 1;
@@ -584,8 +583,8 @@ export class Nummernnatter implements Game {
       for (const side of [-1, 1]) rect(g, "#d4301c", cx + dx * 9 + dy * side * 2 - 0.5, cy + dy * 9 + dx * side * 2 - 0.5, 1, 1);
     }
     for (const side of [-3, 3]) {
-      rect(g, "#fffdf0", cx - 2 + dy * side, cy - 2 + dx * side, 4, 4);
-      rect(g, "#1b0a16", cx - 1 + dy * side + dx, cy - 1 + dx * side + dy, 2, 2);
+      disc(g, "#fffdf0", cx + dy * side, cy + dx * side, 2.3);
+      disc(g, "#1b0a16", cx + dy * side + dx * 0.8, cy + dx * side + dy * 0.8, 1.2);
     }
   }
 }

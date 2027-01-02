@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { clamp, duelResult, H, W, type Game, type GameOptions, type GameResult, type Hud, type PlayerIndex, type PlayerInput } from "../game";
 import { big, hop, sky, smoke } from "../finale";
-import { Backdrop, drawNumber, mirror, Particles, rect, Sprite, TEAM } from "../gfx";
+import { Backdrop, cloud, disc as round, drawNumber, mirror, Particles, rect, ridge, Sprite, TEAM } from "../gfx";
 
 export const GOAL = 3;
 export const HP = 3;
@@ -403,7 +403,10 @@ export class Knoedelkanone implements Game {
   ending(g: CanvasRenderingContext2D, time: number): void {
     const winner = this.score[0] > this.score[1] ? 0 : 1;
     sky(g, ["#5a9ac8", "#7fb4d6", "#a8cfe0", "#d6e8e0"], 180);
-    for (const [x, h] of [[30, 70], [100, 110], [190, 90], [280, 120]] as const) for (let k = 0; k < h; k += 4) rect(g, k > h - 24 ? "#ffffff" : "#8a9ab4", x - (h - k) * 0.6, 180 - k, (h - k) * 1.2, 4);
+    for (const [x, h] of [[30, 70], [100, 110], [190, 90], [280, 120]] as const) {
+      ridge(g, "#8a9ab4", (v) => 180 - Math.max(0, h - Math.abs(v - x) / 0.6), 180, x - h * 0.6, x + h * 0.6);
+      ridge(g, "#ffffff", (v) => 180 - Math.max(0, h - Math.abs(v - x) / 0.6), 182 - h + 22, x - 14, x + 14);
+    }
     rect(g, "#6fa84e", 0, 178, W, H);
     rect(g, "#8cc466", 0, 178, W, 4);
     const side = winner ? -1 : 1;
@@ -412,9 +415,8 @@ export class Knoedelkanone implements Game {
       if (time < 20 + row * 16 + k * 3) continue;
       const x = heap + (k - (4 - row) / 2) * 22;
       const y = 214 - row * 17;
-      rect(g, "#c9ab78", x - 10, y - 7, 20, 15);
-      rect(g, "#fff3d8", x - 9, y - 9, 18, 15);
-      rect(g, "#fff3d8", x - 7, y - 11, 14, 19);
+      round(g, "#c9ab78", x, y - 1, 10.5, 9.5);
+      round(g, "#fff3d8", x - 0.5, y - 2, 9.6, 8.6);
       rect(g, "#6fa84e", x - 3, y - 6, 2, 2);
       rect(g, "#6fa84e", x + 3, y - 2, 2, 2);
     }
@@ -443,9 +445,7 @@ export class Knoedelkanone implements Game {
     sky(g, colors, 200);
     if (night) for (let i = 0; i < 50; i++) rect(g, i % 4 ? "#b8b0d8" : "#ffffff", (i * 83) % W, (i * 41) % 130, i % 9 ? 1 : 2, i % 9 ? 1 : 2);
     // Sonne, über dem Mond die Erde
-    const disc = (x: number, y: number, r: number, color: string) => {
-      for (let dy = -r; dy <= r; dy++) rect(g, color, x - Math.sqrt(r * r - dy * dy), y + dy, Math.sqrt(r * r - dy * dy) * 2, 1);
-    };
+    const disc = (x: number, y: number, r: number, color: string) => round(g, color, x, y, r);
     if (LANDS[this.land]!.gravity) {
       disc(262, 42, 17, "#3a78c8");
       for (const [x, y, w, h] of [[252, 32, 12, 7], [260, 39, 8, 9], [268, 46, 8, 5], [254, 50, 7, 4]] as const) rect(g, "#66b765", x, y, w, h);
@@ -454,11 +454,13 @@ export class Knoedelkanone implements Game {
       disc(262, 40, 15, colors[4]!);
       disc(262, 40, 12, "#fff6d0");
     }
-    for (const [x, h] of [[20, 60], [90, 100], [150, 74], [236, 112], [310, 80]] as const) for (let k = 0; k < h; k += 4) {
-      rect(g, k > h - 20 ? top : rock, x - (h - k) * 0.7, 200 - k, (h - k) * 1.4, 4);
+    for (const [x, h] of [[20, 60], [90, 100], [150, 74], [236, 112], [310, 80]] as const) for (let k = 0; k < h; k++) {
+      // Die Schneegrenze verläuft gezackt.
+      rect(g, rock, x - (h - k) * 0.7, 200 - k, (h - k) * 1.4, 1);
+      if (k > h - 24) for (let i = 0; i < 6; i++) if (k > h - 24 + ((i * 7 + h) % 5) * 2) rect(g, top, x - (h - k) * 0.7 + ((h - k) * 1.4 * i) / 6, 200 - k, ((h - k) * 1.4) / 6 + 1, 1);
       // Schattenseite
       g.globalAlpha = 0.12;
-      rect(g, "#1b0a16", x + (h - k) * 0.1, 200 - k, (h - k) * 0.6, 4);
+      rect(g, "#1b0a16", x + (h - k) * 0.1, 200 - k, (h - k) * 0.6, 1);
       g.globalAlpha = 1;
     }
     rect(g, rock, 0, 200, W, H - 200);
@@ -470,9 +472,7 @@ export class Knoedelkanone implements Game {
     // Wolken ziehen mit dem Wind.
     if (!land.night) for (let i = 0; i < 4; i++) {
       const x = ((((i * 97 + this.tick * this.wind * 40) % (W + 60)) + W + 60) % (W + 60)) - 40;
-      rect(g, land.sky[4]!, x + 2, 25 + i * 13, 34, 5);
-      rect(g, "#ffffff", x, 22 + i * 13, 34, 6);
-      rect(g, "#ffffff", x + 7, 18 + i * 13, 18, 5);
+      cloud(g, x, 28 + i * 13, 38, "#ffffff", land.sky[4]!);
     }
     this.soil.draw(g, `${this.land} ${this.ground.join()}`, (b) => this.paintSoil(b));
     // Laub, Schnee und Funken treiben im Wind.
@@ -497,8 +497,14 @@ export class Knoedelkanone implements Game {
         return;
       }
       rect(g, land.soil[1], c.x - 11, c.y, 23, 2);
-      // Rohr aus Klötzchen, damit es in jedem Winkel pixelig bleibt
-      for (const [color, size] of [["#8a849c", 7], ["#2a2433", 5]] as const) for (let d = 4; d < 17; d += 2) rect(g, color, c.x + dir * Math.cos(c.angle) * d - size / 2, c.y - 14 - Math.sin(c.angle) * d - size / 2, size, size);
+      for (const [color, size] of [["#8a849c", 7.5], ["#2a2433", 5.5]] as const) {
+        g.strokeStyle = color;
+        g.lineWidth = size;
+        g.lineCap = "butt";
+        g.beginPath();
+        for (const [d, move] of [[2, true], [size > 6 ? 18 : 17.2, false]] as const) g[move ? "moveTo" : "lineTo"](c.x + dir * Math.cos(c.angle) * d, c.y - 14 - Math.sin(c.angle) * d);
+        g.stroke();
+      }
       CASTLES[i]!.draw(g, c.x, c.y - 6);
       const wave = Math.floor(this.tick / 10) % 2;
       rect(g, TEAM[i]!, c.x + 1, c.y - 24, 9, 5 + wave);
@@ -551,12 +557,8 @@ function drawDumpling(g: CanvasRenderingContext2D, kind: Dumpling, x: number, y:
   const r = kind === "riesig" ? 7 : small ? 3 : kind === "germ" ? 6 : 5;
   const [dough, shade, fill] = DOUGH[kind];
   if (kind === "bohr") for (let d = 0; d < 5; d++) rect(g, d % 2 ? "#8f9cb4" : fill, x + Math.cos(a) * (r + d) - (5 - d) / 2, y + Math.sin(a) * (r + d) - (5 - d) / 2, 5 - d, 5 - d);
-  // Zeile für Zeile rund, unten rechts im Schatten
-  for (let dy = -r; dy < r; dy++) {
-    const half = Math.round(Math.sqrt(r * r - (dy + 0.5) ** 2));
-    rect(g, shade, x - half, y + dy, half * 2, 1);
-    if (dy < r - 2) rect(g, dough, x - half, y + dy, half * 2 - (dy > -r / 2 ? 2 : 0), 1);
-  }
+  round(g, shade, x, y, r);
+  round(g, dough, x - 0.6, y - 0.7, r - 0.9);
   rect(g, "#ffffff", x - r / 2, y - r + 2, 2, 1);
   if (kind === "bohr") return;
   rect(g, fill, x - 1, y - 1, 2, 2);

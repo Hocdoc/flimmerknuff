@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { clamp, H, W, type Game, type GameOptions, type GameResult, type Hud, type PlayerIndex, type PlayerInput } from "../game";
 import { big, grow, hop } from "../finale";
-import { Backdrop, mirror, Particles, rect, Sprite } from "../gfx";
+import { Backdrop, disc, mirror, Particles, rect, Sprite } from "../gfx";
 
 const GAP_X = 22;
 const GAP_Y = 17;
@@ -490,7 +490,7 @@ export class Mottenkugel implements Game {
   ending(g: CanvasRenderingContext2D, t: number, happy: boolean): void {
     rect(g, "#2f1a45", 0, 0, W, H);
     for (let x = 0; x < W; x += 40) rect(g, "#36204e", x, 0, 20, H);
-    if (happy) for (let r = 5; r > 0; r--) rect(g, ["#8a6a58", "#6d4f58", "#573d56", "#472f53", "#3c2650"][r - 1]!, W / 2 - r * 24, 78 - r * 17, r * 48, r * 34);
+    if (happy) for (let r = 5; r > 0; r--) disc(g, ["#8a6a58", "#6d4f58", "#573d56", "#472f53", "#3c2650"][r - 1]!, W / 2, 84, r * 26, r * 21);
     rect(g, "#8a5a3a", 0, 214, W, H);
     rect(g, "#a9764c", 0, 214, W, 3);
     const moth = (i: number, x: number, y: number, scale: number) => big(g, KINDS[i % 3]!.sprites[Math.floor(t / 7 + i) % 2]!, x, y, scale);
@@ -654,8 +654,7 @@ function paintRoom(g: CanvasRenderingContext2D, { name, wall, stripe, light }: (
     for (let n = 0; n < 60; n++) for (const x of [n * 3, W - 8 - n * 3]) rect(g, light, x, 120 - n * 2, 8, 2);
     rect(g, light, 0, 120, W, 6);
     rect(g, light, 146, 126, 8, 102);
-    for (let r = 0; r < 14; r += 2) rect(g, "#6a5a68", 262 - Math.sqrt(196 - r * r), 62 + r, Math.sqrt(196 - r * r) * 2, 2);
-    for (let r = 2; r < 14; r += 2) rect(g, "#6a5a68", 262 - Math.sqrt(196 - r * r), 62 - r, Math.sqrt(196 - r * r) * 2, 2);
+    disc(g, "#6a5a68", 262, 62, 14);
     rect(g, light, 261, 49, 2, 27);
     // Spinnweben
     for (let n = 0; n < 34; n += 3) {

@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { clamp, H, IDLE, pointsResult, W, type Game, type GameOptions, type GameResult, type Hud, type PlayerIndex, type PlayerInput } from "../game";
 import { big, hop, sky } from "../finale";
-import { Backdrop, drawNumber, Particles, rect, Sprite, TEAM } from "../gfx";
+import { Backdrop, disc, drawNumber, Particles, rect, Sprite, TEAM } from "../gfx";
 import { seeded } from "../lockstep";
 
 /** Je Schwierigkeit: Schritte, bis das Wasser kommt, und Schritte je Rohr. */
@@ -1334,12 +1334,6 @@ function drawPipe(g: CanvasRenderingContext2D, c: Pick<Cell, "pipe" | "water" | 
   }
 }
 
-function disc(g: CanvasRenderingContext2D, color: string, cx: number, cy: number, r: number): void {
-  for (let y = -r; y < r; y++) {
-    const half = Math.round(Math.sqrt(r * r - (y + 0.5) ** 2));
-    rect(g, color, cx - half, cy + y, half * 2, 1);
-  }
-}
 function frame(g: CanvasRenderingContext2D, color: string, x: number, y: number, w: number, h: number): void {
   rect(g, color, x, y, w, 1);
   rect(g, color, x, y + h - 1, w, 1);

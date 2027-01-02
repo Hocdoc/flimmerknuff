@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { clamp, H, W, type Game, type GameOptions, type GameResult, type Hud, type PlayerIndex, type PlayerInput } from "../game";
-import { big } from "../finale";
-import { Backdrop, Particles, rect, Sprite, TEAM } from "../gfx";
+import { big, sky as fadeSky } from "../finale";
+import { Backdrop, disc, globe, Particles, rect, ridge, Sprite, TEAM } from "../gfx";
 
 /** Je Schwierigkeit: Schwerkraft, Sprit und höchstes Tempo beim Aufsetzen. */
 const LEVELS = [
@@ -467,11 +467,9 @@ export class Mondmoebel implements Game {
     g.scale(4, 4);
     this.drawEarth(g, 0, 0);
     g.restore();
-    for (let x = 0; x < W; x += 4) {
-      const y = 206 + Math.sin(x / 31) * 7 + Math.sin(x / 11) * 3;
-      rect(g, "#a7a0b8", x, y, 4, H);
-      rect(g, "#dcd6e6", x, y, 4, 3);
-    }
+    const ground = (x: number) => 206 + Math.sin(x / 31) * 7 + Math.sin(x / 11) * 3;
+    ridge(g, "#dcd6e6", ground, H);
+    ridge(g, "#a7a0b8", (x) => ground(x) + 3, H);
     for (const [x, y] of [[40, 226], [120, 222], [214, 228], [280, 224]] as const) rect(g, "#736c86", x, y, 24, 4);
     const n = this.o.players;
     for (let i = 0; i < n; i++) {
@@ -498,12 +496,7 @@ export class Mondmoebel implements Game {
   private paintBackdrop(g: CanvasRenderingContext2D): void {
     const { sky, soil, cheese, lava } = this.planet;
     const [body, edge, deep, spot, light] = soil;
-    sky.forEach((c, i) => rect(g, c, 0, i * 70, W, H));
-    // Weicher Übergang zwischen den Himmelsstreifen
-    sky.slice(1).forEach((c, i) => {
-      for (let x = 0; x < W; x += 4) rect(g, c, x + (i % 2) * 2, (i + 1) * 70 - 4, 2, 2);
-      for (let x = 0; x < W; x += 2) rect(g, c, x, (i + 1) * 70 - 2, 1, 2);
-    });
+    fadeSky(g, sky, H);
     for (let i = 0; i < 70; i++) rect(g, i % 4 ? "#8d87ba" : "#fffdf0", (i * 83 + 11) % W, (i * 59) % 150, i % 9 ? 1 : 2, i % 9 ? 1 : 2);
     this.drawSkyBody(g);
     // Ferne Berge
@@ -547,13 +540,7 @@ export class Mondmoebel implements Game {
   /** Am Himmel: vom Mond aus die Erde, sonst Monde, Ringe und Sonnen. */
   private drawSkyBody(g: CanvasRenderingContext2D): void {
     const n = (this.level - 1) % PLANETS.length;
-    const ball = (cx: number, cy: number, r: number, color: string, night: string) => {
-      for (let y = -r; y < r; y++) {
-        const half = Math.round(Math.sqrt(r * r - (y + 0.5) ** 2));
-        rect(g, color, cx - half, cy + y, half * 2, 1);
-        rect(g, night, cx + half - Math.round(half * 0.5), cy + y, Math.round(half * 0.5), 1);
-      }
-    };
+    const ball = (x: number, y: number, r: number, color: string, night: string) => globe(g, x, y, r, color, night);
     if (n === 0 || n === 3) this.drawEarth(g, 268, 52);
     if (n === 1) {
       ball(262, 46, 9, "#e8c8a0", "#a87858");
@@ -657,14 +644,9 @@ export class Mondmoebel implements Game {
   }
 
   private drawEarth(g: CanvasRenderingContext2D, cx: number, cy: number): void {
-    for (let y = -15; y < 15; y++) {
-      const half = Math.round(Math.sqrt(15 * 15 - (y + 0.5) ** 2));
-      rect(g, "#3f86c6", cx - half, cy + y, half * 2, 1);
-      // Nachtseite
-      rect(g, "#24457c", cx + half - Math.round(half * 0.5), cy + y, Math.round(half * 0.5), 1);
-    }
-    for (const [x, y, w, h] of [[-9, -8, 9, 5], [-7, -3, 5, 4], [-3, 4, 7, 5], [-11, 2, 3, 3]] as const) rect(g, "#6cc48c", cx + x, cy + y, w, h);
-    rect(g, "#f4f1fa", cx - 4, cy - 14, 8, 2);
+    globe(g, cx, cy, 15, "#3f86c6", "#24457c");
+    for (const [x, y, w, h] of [[-4.5, -5.5, 5, 3], [-5, -2, 3, 3.5], [0.5, 6.5, 4, 3], [-10, 3, 2, 2]] as const) disc(g, "#6cc48c", cx + x, cy + y, w, h);
+    disc(g, "#f4f1fa", cx - 1, cy - 13, 4.5, 1.3);
   }
 
   private drawPad(g: CanvasRenderingContext2D, p: Pad): void {

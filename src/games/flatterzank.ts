@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { clamp, H, pointsResult, W, type Game, type GameOptions, type GameResult, type Hud, type PlayerIndex, type PlayerInput } from "../game";
 import { big, hop } from "../finale";
-import { Backdrop, mirror, Particles, rect, Sprite, TEAM } from "../gfx";
+import { Backdrop, disc, mirror, Particles, rect, ridge, Sprite, TEAM } from "../gfx";
 
 /** Je Schwierigkeit: Tempo der Krähen, wie gut sie Höhe suchen, Zeit bis ein Ei schlüpft und bis der Uhu kommt. */
 const LEVELS = [
@@ -630,14 +630,6 @@ export class Flatterzank implements Game {
   }
 }
 
-/** Kreisscheibe aus Zeilen. */
-function disc(g: CanvasRenderingContext2D, color: string, x: number, y: number, r: number): void {
-  for (let dy = -r; dy < r; dy++) {
-    const half = Math.sqrt(r * r - (dy + 0.5) ** 2);
-    rect(g, color, x - half, y + dy, half * 2, 1);
-  }
-}
-
 /** Nachthimmel aus Farbstreifen mit Sternen und Mond. */
 function night(g: CanvasRenderingContext2D, bands: readonly string[], moon: readonly [number, number, number], shade: string): void {
   bands.forEach((c, i) => rect(g, c, 0, (i * WATER) / bands.length, W, WATER / bands.length + 1));
@@ -649,10 +641,7 @@ function night(g: CanvasRenderingContext2D, bands: readonly string[], moon: read
 }
 
 function hills(g: CanvasRenderingContext2D, color: string, base: number, height: number, wave: number, phase: number): void {
-  for (let x = 0; x < W; x += 2) {
-    const y = base - (Math.sin(x / wave + phase) + Math.sin(x / (wave * 0.37) + phase * 2) * 0.3) * height;
-    rect(g, color, x, y, 2, WATER - y);
-  }
+  ridge(g, color, (x) => base - (Math.sin(x / wave + phase) + Math.sin(x / (wave * 0.37) + phase * 2) * 0.3) * height, WATER);
 }
 
 /** Die acht Orte, gedeckt gehalten, damit Vögel und Eier hervorstechen. */

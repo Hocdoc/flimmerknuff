@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { angleTo, clamp, H, pointsResult, W, type Game, type GameOptions, type GameResult, type Hud, type PlayerIndex, type PlayerInput } from "../game";
 import { big, grow, hop, sky } from "../finale";
-import { Backdrop, drawNumber, Particles, rect, Sprite, TEAM } from "../gfx";
+import { Backdrop, cloud, disc as round, drawNumber, Particles, rect, Smooth, Sprite, TEAM } from "../gfx";
 
 /** Berufe; ihre Plätze im Rad bleiben in jedem Level gleich. */
 export const JOBS = ["klettern", "bruecke", "hacke", "schaufel", "stopp", "schirm"] as const;
@@ -390,7 +390,7 @@ export class Schafskoepfe implements Game {
   private fx = new Particles();
   private ghosts: { x: number; y: number; age: number }[] = [];
   private backdrop = new Backdrop();
-  private land: HTMLCanvasElement | null = null;
+  private land: Smooth | null = null;
   private landOf = 0;
   private painted = 0;
 
@@ -1178,10 +1178,7 @@ export class Schafskoepfe implements Game {
   }
 
   private paintBackdrop(g: CanvasRenderingContext2D, theme: Theme): void {
-    theme.sky.forEach((c, k) => {
-      rect(g, c, 0, k * 40, W, 40);
-      if (k) for (let x = (k % 2) * 2; x < W; x += 4) rect(g, c, x, k * 40 - 2, 2, 2);
-    });
+    sky(g, theme.sky, theme.sky.length * 40);
     if (theme.stars) for (let i = 0; i < 60; i++) rect(g, i % 5 ? "#8c9cd0" : "#ffffff", (i * 83) % W, (i * 47) % 200, 1, 1);
     if (theme.orb) disc(g, ...theme.orb);
     if (this.plan.theme === "mond") {
@@ -1239,21 +1236,16 @@ export class Schafskoepfe implements Game {
     const c = theme.hot ? "#3a2030" : "#ffffff";
     for (const [x0, y, w, v] of [[20, 34, 44, 0.05], [150, 24, 30, 0.08], [260, 78, 38, 0.06]] as const) {
       const x = ((x0 + this.tick * v * (theme.shape === "huegel" ? 2.5 : 1)) % (W + 80)) - 50;
-      rect(g, c, x, y, w, 6);
-      rect(g, c, x + 7, y - 4, w - 18, 4);
-      rect(g, c, x - 5, y + 3, w + 10, 4);
+      cloud(g, x - 5, y + 7, w + 10, c);
     }
     g.globalAlpha = 1;
   }
 
   /** Gelände: beim ersten Mal ganz, danach nur die gegrabenen und gebauten Punkte. */
   private drawLand(g: CanvasRenderingContext2D, theme: Theme): void {
-    if (!this.land) {
-      this.land = document.createElement("canvas");
-      this.land.width = W;
-      this.land.height = H;
-    }
-    const own = this.land.getContext("2d")!;
+    this.land ??= new Smooth();
+    const own = this.land.g;
+    const stale = this.landOf !== this.attempt || this.painted < this.changes.length;
     if (this.landOf !== this.attempt) {
       this.landOf = this.attempt;
       this.painted = 0;
@@ -1275,7 +1267,8 @@ export class Schafskoepfe implements Game {
       own.fillStyle = "rgba(30, 12, 24, 0.3)";
       for (const [dx, dy] of [[-1, 0], [1, 0], [0, 1], [0, -1]] as const) if (this.solid(x + dx, y + dy)) own.fillRect(x + dx, y + dy, 1, 1);
     }
-    g.drawImage(this.land, 0, 0);
+    if (stale) this.land.refresh();
+    this.land.draw(g);
   }
 
   private paintLand(g: CanvasRenderingContext2D, theme: Theme): void {
@@ -1684,10 +1677,7 @@ export class Schafskoepfe implements Game {
 }
 
 function disc(g: CanvasRenderingContext2D, cx: number, cy: number, r: number, color: string): void {
-  for (let y = -r; y < r; y++) {
-    const half = Math.round(Math.sqrt(r * r - (y + 0.5) ** 2));
-    rect(g, color, cx - half, cy + y, half * 2, 1);
-  }
+  round(g, color, cx, cy, r);
 }
 function number(g: CanvasRenderingContext2D, n: number, x: number, y: number, size: number, color: string): void {
   drawNumber(g, n, x + 1, y + 1, size, "#4e2f1c");

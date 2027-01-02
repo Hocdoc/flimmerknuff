@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { clamp, duelResult, H, W, type Game, type GameOptions, type GameResult, type Hud, type PlayerIndex, type PlayerInput } from "../game";
 import { big, hop, sky } from "../finale";
-import { Backdrop, drawNumber, drawShot, mirror, Particles, rect, Sprite, TEAM } from "../gfx";
+import { Backdrop, disc, drawNumber, drawShot, mirror, Particles, rect, Sprite, TEAM } from "../gfx";
 
 export const GOAL = 10;
 const SPEED = 2.6;
@@ -641,12 +641,15 @@ export class Querschlaeger implements Game {
   ending(g: CanvasRenderingContext2D, t: number): void {
     const winner = this.score[0] > this.score[1] ? 0 : 1;
     sky(g, ["#3a1740", "#6b2148", "#a8324a", "#dd5a3f", "#f58b45", "#ffb95c"], 168);
-    // Untergehende Sonne in Pixelstreifen
+    // Untergehende Sonne, unten von Dunststreifen zerschnitten
     const sun = 96 + Math.min(t, 300) * 0.12;
-    for (let dy = -46; dy < 46; dy += 2) {
-      const half = Math.sqrt(46 * 46 - dy * dy);
-      if (dy < 6 || dy % 8) rect(g, "#ffe27a", W / 2 - half, sun + dy, half * 2, 2);
-    }
+    g.save();
+    g.beginPath();
+    g.rect(0, 0, W, sun + 8);
+    for (let dy = 10; dy < 46; dy += 8) g.rect(0, sun + dy, W, 6);
+    g.clip();
+    disc(g, "#ffe27a", W / 2, sun, 46);
+    g.restore();
     for (const [x, w, h] of [[-10, 74, 44], [18, 34, 66], [236, 40, 60], [262, 80, 38]] as const) rect(g, "#5b2140", x, 168 - h, w, h);
     rect(g, "#c98a3c", 0, 168, W, H);
     rect(g, "#e9bd6b", 0, 168, W, 3);
@@ -663,7 +666,6 @@ export class Querschlaeger implements Game {
     const toss = t > 60 ? ((t - 60) % 90) / 60 : 0;
     const flying = toss > 0 && toss < 1;
     g.save();
-    g.imageSmoothingEnabled = false;
     rect(g, "#a8763a", W / 2 - 34 + jump, 222, 68 - jump * 2, 5);
     g.translate(W / 2, 224 - 8.5 * scale - jump);
     g.scale(scale, scale);

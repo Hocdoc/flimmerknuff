@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { clamp, H, IDLE, pointsResult, W, type Game, type GameOptions, type GameResult, type Hud, type PlayerIndex, type PlayerInput, type Skill } from "../game";
 import { big, hop, sky, smoke } from "../finale";
-import { Backdrop, Particles, rect, Sprite, TEAM } from "../gfx";
+import { Backdrop, cloud, disc as round, fine, Particles, rect, RES, Smooth, Sprite, TEAM } from "../gfx";
 
 /** Der Bus rollt immer: ohne Steuern mit CRUISE, gebremst mit SLOW, mit Gas FAST. */
 const SLOW = 0.95;
@@ -1097,7 +1097,7 @@ export class Kaffeefahrt implements Game {
 
   draw(g: CanvasRenderingContext2D): void {
     const { stage } = this;
-    const cam = Math.round(this.cam);
+    const cam = Math.round(this.cam * RES) / RES;
     this.backdrop.draw(g, stage, (b) => paintSky(b, stage));
     this.layers[0].draw(g, stage, cam * 0.2, (b) => paintFar(b, stage));
     this.layers[1].draw(g, stage, cam * 0.45, (b) => paintNear(b, stage));
@@ -1368,8 +1368,7 @@ export class Kaffeefahrt implements Game {
   private placeBus(g: CanvasRenderingContext2D, i: number, bus: Pick<Bus, "seats" | "duck" | "open" | "dip" | "extras" | "rocket">, x: number, y: number, tilt: number, scale: number): void {
     if (!this.paper) {
       this.paper = document.createElement("canvas");
-      this.paper.width = 80;
-      this.paper.height = 64;
+      fine(this.paper, 80, 64);
     }
     const p = this.paper.getContext("2d")!;
     p.clearRect(0, 0, 80, 64);
@@ -1378,8 +1377,7 @@ export class Kaffeefahrt implements Game {
     paintBus(p, i, bus, this.time);
     p.restore();
     g.save();
-    g.imageSmoothingEnabled = false;
-    g.translate(Math.round(x), Math.round(y));
+    g.translate(x, y);
     if (Math.abs(tilt) > 0.02) g.rotate(tilt);
     g.drawImage(this.paper, -40 * scale, -54 * scale, 80 * scale, 64 * scale);
     g.restore();
@@ -1489,31 +1487,24 @@ export class Kaffeefahrt implements Game {
 const LAYER_W = 640;
 /** Bildstreifen, der sich nach LAYER_W Pixeln wiederholt; wird je Etappe nur einmal gemalt. */
 class Layer {
-  private canvas: HTMLCanvasElement | null = null;
+  private smooth: Smooth | null = null;
   private key: unknown;
   draw(g: CanvasRenderingContext2D, key: unknown, shift: number, paint: (g: CanvasRenderingContext2D) => void): void {
-    if (!this.canvas) {
-      this.canvas = document.createElement("canvas");
-      this.canvas.width = LAYER_W;
-      this.canvas.height = H;
-    }
+    this.smooth ??= new Smooth(LAYER_W, H);
     if (key !== this.key) {
       this.key = key;
-      const own = this.canvas.getContext("2d")!;
-      own.clearRect(0, 0, LAYER_W, H);
-      paint(own);
+      this.smooth.g.clearRect(0, 0, LAYER_W, H);
+      paint(this.smooth.g);
+      this.smooth.refresh();
     }
-    const x = -(((Math.round(shift) % LAYER_W) + LAYER_W) % LAYER_W);
-    g.drawImage(this.canvas, x, 0);
-    if (x + LAYER_W < W) g.drawImage(this.canvas, x + LAYER_W, 0);
+    const x = -((((Math.round(shift * RES) / RES) % LAYER_W) + LAYER_W) % LAYER_W);
+    this.smooth.draw(g, x);
+    if (x + LAYER_W < W) this.smooth.draw(g, x + LAYER_W);
   }
 }
 
 function disc(g: CanvasRenderingContext2D, x: number, y: number, r: number, color: string): void {
-  for (let k = -r; k < r; k++) {
-    const half = Math.round(Math.sqrt(r * r - (k + 0.5) ** 2));
-    rect(g, color, x - half, y + k, half * 2, 1);
-  }
+  round(g, color, x, y, r);
 }
 function ring(g: CanvasRenderingContext2D, x: number, y: number, r: number, color: string, size = 2): void {
   const n = Math.round(r * 5);
@@ -1522,10 +1513,6 @@ function ring(g: CanvasRenderingContext2D, x: number, y: number, r: number, colo
 
 function paintSky(g: CanvasRenderingContext2D, { sky: colors, look }: Stage): void {
   sky(g, colors, H - 24);
-  const band = (H - 24) / colors.length;
-  colors.forEach((c, k) => {
-    if (k) for (let x = (k % 2) * 2; x < W; x += 4) rect(g, c, x, k * band - 2, 2, 2);
-  });
   if (look === "mond" || look === "holz") for (let i = 0; i < 60; i++) rect(g, i % 4 ? "#a8a4d0" : "#ffffff", (i * 71 + i * i * 3) % W, (i * 29) % 150, i % 9 ? 1 : 2, i % 9 ? 1 : 2);
   if (look === "mond") {
     // Die Erde, von hier aus
@@ -1542,9 +1529,7 @@ function paintSky(g: CanvasRenderingContext2D, { sky: colors, look }: Stage): vo
     for (const [x, y, w] of [[34, 36, 44], [140, 24, 34], [196, 62, 40], [288, 30, 36]] as const) {
       g.globalAlpha = 0.55;
       const c = look === "bruecke" ? "#8c94a4" : "#ffffff";
-      rect(g, c, x, y, w, 6);
-      rect(g, c, x + 7, y - 5, w - 18, 5);
-      rect(g, c, x - 6, y + 3, w + 12, 4);
+      cloud(g, x - 6, y + 7, w + 12, c);
       g.globalAlpha = 1;
     }
 }
@@ -1556,7 +1541,7 @@ const wave = (x: number, n: number, height: number, shift = 0) => Math.sin((x / 
 function paintFar(g: CanvasRenderingContext2D, { look, far, sky: colors }: Stage): void {
   const light = colors[colors.length - 1]!;
   const columns = (top: (x: number) => number, color = far) => {
-    for (let x = 0; x < LAYER_W; x += 2) rect(g, color, x, top(x), 2, H);
+    for (let x = 0; x < LAYER_W; x++) rect(g, color, x, top(x), 1, H);
   };
   switch (look) {
     case "gras":

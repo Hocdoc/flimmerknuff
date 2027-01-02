@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { clamp, H, pointsResult, W, type Game, type GameOptions, type GameResult, type Hud, type PlayerIndex, type PlayerInput } from "../game";
 import { big, hop } from "../finale";
-import { Backdrop, mirror, Particles, rect, Sprite, TEAM } from "../gfx";
+import { Backdrop, disc, mirror, Particles, rect, Sprite, TEAM } from "../gfx";
 
 const CELL = 20;
 export const ROWS = 12;
@@ -519,19 +519,19 @@ export class Kroetenwanderung implements Game {
     if (happy) {
       rect(g, "#23305c", 0, 0, W, 130);
       for (let i = 0; i < 50; i++) rect(g, "#c8d4ff", (i * 83) % W, (i * 37) % 120, 1, 1);
-      rect(g, "#fff3c4", 236, 20, 34, 34);
-      rect(g, "#fff3c4", 240, 16, 26, 42);
+      disc(g, "#fff3c420", 253, 37, 29);
+      disc(g, "#fff3c4", 253, 37, 20);
       rect(g, "#2f7f9c", 0, 130, W, H);
       for (let i = 0; i < 12; i++) rect(g, "#8fd0e0", ((i * 53 + time * 0.3) % (W + 30)) - 20, 138 + i * 8, 22, 1);
       for (let k = 0; k < 7; k++) {
         const x = 22 + k * 46;
-        rect(g, "#3f8a4a", x - 17, 150 + (k % 2) * 10, 34, 7);
+        disc(g, "#3f8a4a", x, 153 + (k % 2) * 10, 18, 4.5);
         big(g, SIT[k % 2]!, x, 154 + (k % 2) * 10 - hop(time, 8, k * 0.8), 2);
       }
       for (let i = 0; i < n; i++) {
         const x = n === 2 ? 100 + i * 120 : W / 2;
-        rect(g, "#4a9a58", x - 46, 214, 92, 12);
-        rect(g, "#66b765", x - 42, 212, 84, 6);
+        disc(g, "#3f8a4a", x, 219, 48, 9);
+        disc(g, "#66b765", x, 216.5, 46, 7.5);
         big(g, (hop(time, 1, i) > 0.4 ? JUMP : SIT)[i]!, x, 220 - hop(time, 24, i), 5.5);
       }
       for (let k = 0; k < 5; k++) {

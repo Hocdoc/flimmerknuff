@@ -1,5 +1,5 @@
 import { H, W, type Game } from "./game";
-import { Particles, rect, type Sprite } from "./gfx";
+import { disc, Particles, rect, type Sprite } from "./gfx";
 import type { SoundName } from "./sound";
 
 /** Dauer der Schlussszene in Schritten; nach SKIP_AFTER beendet ein neuer Druck auf Feuer sie vorzeitig. */
@@ -52,17 +52,18 @@ export class Finale {
   }
 }
 
-/** Himmel aus gleich hohen Farbstreifen. */
+/** Himmel mit Verlauf durch alle Farben. */
 export function sky(g: CanvasRenderingContext2D, colors: readonly string[], height: number): void {
-  const band = height / colors.length;
-  colors.forEach((c, i) => rect(g, c, 0, i * band, W, band + 1));
+  const fade = g.createLinearGradient(0, 0, 0, height);
+  colors.forEach((c, i) => fade.addColorStop((i + 0.5) / colors.length, c));
+  g.fillStyle = fade;
+  g.fillRect(0, 0, W, height + 1);
 }
 
 /** Sprite vergrößert, die Füße auf Höhe bottom. */
 export function big(g: CanvasRenderingContext2D, sprite: Sprite, x: number, bottom: number, scale: number, pose: { flip?: boolean; steps?: number } = {}): void {
   g.save();
-  g.imageSmoothingEnabled = false;
-  g.translate(Math.round(x), Math.round(bottom - (sprite.h / 2) * scale));
+  g.translate(x, bottom - (sprite.h / 2) * scale);
   g.scale(scale, scale);
   sprite.draw(g, 0, 0, pose);
   g.restore();
@@ -81,6 +82,6 @@ export function smoke(g: CanvasRenderingContext2D, x: number, y: number, t: numb
   for (let i = 0; i < 7; i++) {
     const age = (t / 2 + i * 9) % 63;
     const size = 5 + age / 5;
-    rect(g, color, x + Math.sin(age / 9 + i) * 6 - size / 2, y - age * 1.1 - size / 2, size * (1 - age / 80), size * (1 - age / 80));
+    disc(g, color, x + Math.sin(age / 9 + i) * 6, y - age * 1.1, (size / 2) * (1 - age / 80) * 1.15);
   }
 }

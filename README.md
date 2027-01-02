@@ -1,6 +1,6 @@
 # Flimmerknuff
 
-Zweiundzwanzig Telespiele im Stil der ersten Spielkonsolen, für eine oder zwei Personen, am Computer und am Handy.
+Neunundzwanzig Telespiele im Stil der ersten Spielkonsolen, für eine oder zwei Personen, am Computer und am Handy.
 
 | Spiel | Worum es geht | Zu zweit |
 | --- | --- | --- |
@@ -26,6 +26,13 @@ Zweiundzwanzig Telespiele im Stil der ersten Spielkonsolen, für eine oder zwei 
 | Tunnelblick | Maulwürfe graben und jagen sich fast blind | gegeneinander |
 | Kanalratten | Rohre legen, bevor das Abwasser kommt | um die Wette |
 | Kaffeefahrt | Reisebus springt über Schluchten, die Fahrgäste sollen sitzen bleiben | um die Wette |
+| Strudelsturz | Fallende Strudelstücke zu vollen Reihen stapeln, der andere bekommt die Kruste | gegeneinander |
+| Kellergeister | Geister einsaugen und als Kugel durch den Keller schießen | zusammen |
+| Seilschaft | Zwei Bergsteiger an einem Seil ziehen sich auf den Gipfel | zusammen |
+| Almabtrieb | Kuh mit Raketenrucksack gegen Touristendrohnen | zusammen |
+| Wirtshausrunde | Kracherl und Knödel über die Theke schieben, ehe die Gäste grantig werden | um die Wette |
+| Flipperl | Flippertisch mit zwei Enden und einem Riesenrad in der Mitte | gegeneinander |
+| Schneckenpost | Pakete an ihren Platz schieben, mit gleichem Rätsel für beide | um die Wette |
 
 Spielen: <https://hocdoc.github.io/flimmerknuff/>
 
@@ -41,9 +48,13 @@ pnpm test:browser   # prüft dist/ in Chrome: Knöpfe in fünf Bildschirmgröße
 
 ## Aufbau
 
-- `src/games/`: je Spiel eine Datei mit Regeln, Zeichnen und Computerspieler. Neue Spiele in `index.ts` eintragen.
-- `src/game.ts`: gemeinsame Schnittstelle. Ein Spiel rechnet 60 Schritte pro Sekunde auf 320 × 240 Pixeln.
-- `src/input.ts`: Tastatur, Gamepad und Touch. `src/gfx.ts`: Sprites als Text. `src/sound.ts`: erzeugte Töne.
+- `src/games/`: je Spiel eine Datei mit Regeln, Zeichnen und Computerspieler. Neue Spiele in `index.ts` eintragen;
+  `pairing` bestimmt das Zeichen im Regal: gegeneinander, zusammen oder um die Wette.
+- `src/game.ts`: gemeinsame Schnittstelle. Ein Spiel rechnet 60 Schritte pro Sekunde auf 320 × 240 Pixeln. Gezeichnet wird
+  dreimal so fein.
+- `src/input.ts`: Tastatur, Gamepad und Touch. `src/gfx.ts`: Sprites als Text, beim Zeichnen geglättet. `src/sound.ts`: erzeugte Töne.
+- Hintergründe: `Backdrop` malt grob und rundet Treppen ab, `FineBackdrop` malt gleich fein, mit Kurven und Verläufen wie in
+  `src/games/krapfenkrach.bild.ts`. Werkzeug dafür steht in `src/vector.ts`.
 - `src/music.ts`: ein eigenes Stück je Spiel, notiert als Text, im Klang alter Soundchips.
 - `src/sw.js`: speichert die Seite beim ersten Besuch, danach läuft sie ohne Internet und lässt sich als App installieren.
 

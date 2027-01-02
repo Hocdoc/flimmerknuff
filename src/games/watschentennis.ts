@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { clamp, duelResult, H, W, type Game, type GameOptions, type GameResult, type Hud, type PlayerIndex, type PlayerInput } from "../game";
 import { big, hop, smoke } from "../finale";
-import { Backdrop, drawNumber, Particles, rect, Sprite, TEAM } from "../gfx";
+import { Backdrop, disc, drawNumber, Particles, rect, Sprite, TEAM } from "../gfx";
 
 export const GOAL = 7;
 const START = 1.9;
@@ -581,9 +581,11 @@ export class Watschentennis implements Game {
 /** Spiegelei von oben, der Rand wabert beim Fliegen. */
 function drawEgg(g: CanvasRenderingContext2D, x: number, y: number, s: number, wobble: number): void {
   const d = Math.sin(wobble) * s;
-  rect(g, "#d9d2c2", x - 7 * s, y - 3 * s + d + s, 14 * s, 7 * s);
-  rect(g, "#ffffff", x - 7 * s, y - 3 * s + d, 14 * s, 6 * s);
-  rect(g, "#ffffff", x - 5 * s + d, y - 6 * s, 9 * s, 12 * s);
-  rect(g, "#ff9f1c", x - 3 * s, y - 3 * s, 6 * s, 6 * s);
-  rect(g, "#ffd23c", x - 2 * s, y - 2 * s, 2 * s, 2 * s);
+  for (const [color, drop] of [["#d9d2c2", s], ["#ffffff", 0]] as const) {
+    disc(g, color, x, y + drop, 6 * s);
+    for (let k = 0; k < 5; k++) disc(g, color, x + Math.cos(k * 1.26 + 0.4) * (3.6 * s + d * 0.5), y + drop + Math.sin(k * 1.26 + 0.4) * (3.6 * s - d * 0.5), (2.9 + (k % 3) * 0.5) * s);
+  }
+  disc(g, "#e88a10", x, y + 0.4 * s, 3.4 * s);
+  disc(g, "#ffae2c", x, y, 3.2 * s);
+  disc(g, "#fff0a8", x - 1.1 * s, y - 1.2 * s, 0.9 * s);
 }

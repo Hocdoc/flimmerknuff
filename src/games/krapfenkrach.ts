@@ -1,7 +1,8 @@
 import { t } from "../i18n";
 import { duelResult, H, W, type Game, type GameOptions, type GameResult, type Hud, type PlayerIndex, type PlayerInput } from "../game";
-import { big, grow, hop } from "../finale";
-import { Backdrop, mirror, Particles, rect, Sprite, TEAM } from "../gfx";
+import { grow, hop } from "../finale";
+import { disc, FineBackdrop, Particles, pill, rect, Sprite } from "../gfx";
+import { drawBaker, drawBrew, drawGlow, drawJam, drawKrapfen, paintCard, paintCrate, paintFloor, paintGift, paintKettle, paintOven, paintSack, paintShade, paintTile, paintTray, paintWall } from "./krapfenkrach.bild";
 
 export const COLS = 15;
 export const ROWS = 11;
@@ -103,24 +104,6 @@ export const SPIRAL: readonly (readonly [Spot, Spot])[] = (() => {
   });
 })();
 
-const BODY = ["....fffff", "...ffefff", "...ffffff", "....fffmm", "..wwwtttt", ".wwwwtttt", ".ww.wwwww", ".ff.wwwww", "....wwwww"];
-/** Von hinten: Haare und Schürzenband statt Gesicht. */
-const BACK = ["....fhhhh", "...fhhhhh", "...fhhhhh", "....fffff", "..wwwwwww", ".wwwwwwww", ".ww.ttttt", ".ff.wwwtw", "....wwwtw"];
-const FEET = [
-  ["....kkk..", "...kkkk.."],
-  ["....kkk..", "........."],
-];
-/** Rot trägt eine hohe Haube, Blau eine flache Mütze. */
-const HATS = [
-  ["....wwwww", "...wwwwww", "...wwwwww", "....wwwww", "....ttttt"],
-  [".........", ".........", "..wwwwwww", ".wwwwwwww", "...tttttt"],
-];
-const colors = (team: string) => ({ w: "#fffdf0", t: team, f: "#f0b98a", e: "#2a1420", m: "#a4301f", k: "#3b2a3a", h: "#8a4a1c" });
-const bakers = (body: readonly string[]) => HATS.map((hat, i) => FEET.map((feet) => new Sprite(mirror([...hat, ...body, ...feet]), colors(TEAM[i]!))));
-const BAKERS = bakers(BODY);
-const BACKS = bakers(BACK);
-const SACK = new Sprite(mirror(["...ssss", "....sss", "..ddddd", ".ssssss", "sssssss", "ssslsss", "sssllww", "sssslww", "sssssww", "ssssssw", "sssssss", "dssssss", "ddsssss", ".dddddd"]), { s: "#d9b98a", d: "#a8814f", l: "#f0dcb4", w: "#8a5a34" });
-const KRAPFEN = new Sprite(mirror(["....bbb", "..bbbbb", ".bbzzbb", ".bbbbzb", "bbzbbbb", "bbbbbbb", "ccccccc", "ccccccc", "bbbbbbb", ".bbbbbb", "..bbbbb", "....bbb"]), { b: "#c9803a", z: "#fff3d6", c: "#f3d9a0" });
 const ICONS: Record<Extra, Sprite> = {
   krapfen: new Sprite(["...bbb...", ".bbbbbbb.", "bbbzbzbbb", "ccccccccc", "bbbbbbbbb", ".bbbbbbb.", "...bbb..."], { b: "#c9803a", c: "#f3d9a0", z: "#fff3d6" }),
   marmelade: new Sprite(["..kkkkk..", "..kkkkk..", ".jjjjjjj.", ".jwwwwwj.", ".jwwjwwj.", ".jwwwwwj.", ".jjjjjjj.", "..jjjjj.."], { k: "#e0a52c", j: "#b3123f", w: "#fff3d6" }),
@@ -131,8 +114,6 @@ const ICONS: Record<Extra, Sprite> = {
   sahne: new Sprite(["....d....", "...ddd...", "..dwwwd..", ".dwwwwwd.", ".dddddd..", "dwwwwwwwd", "dwwwwwwwd", ".ddddddd."], { w: "#ffffff", d: "#8ea8b8" }),
 };
 
-/** Hält die Pfeile der Laufbänder im Feld. */
-const clampIn = (v: number) => Math.max(0, Math.min(CELL - 2, v));
 const middle = (n: number, origin: number) => origin + (n + 0.5) * CELL;
 const cellX = (px: number) => Math.floor((px - OX) / CELL);
 const cellY = (py: number) => Math.floor((py - OY) / CELL);
@@ -166,7 +147,7 @@ export class Krapfenkrach implements Game {
   private pause = 0;
   private tick = 0;
   private fx = new Particles();
-  private backdrop = new Backdrop();
+  private backdrop = new FineBackdrop();
   private brain = [0, 1].map(() => ({ clock: 0, go: [0, 0] as Dir, fire: false, refuge: null as Spot | null }));
 
   constructor(private o: GameOptions) {
@@ -665,126 +646,72 @@ export class Krapfenkrach implements Game {
   /** Der Sieger jubelt neben der Krapfenpyramide, der Verlierer steckt voller Marmelade. */
   ending(g: CanvasRenderingContext2D, time: number): void {
     const winner = this.score[0] > this.score[1] ? 0 : 1;
-    for (let y = 0; y < 180; y += 20) for (let x = 0; x < W; x += 20) rect(g, (x + y) % 40 ? "#a9dcd6" : "#bfe8e2", x, y, 20, 20);
+    rect(g, "#8fc9c2", 0, 0, W, 180);
+    for (let y = 0; y < 180; y += 20) for (let x = 0; x < W; x += 20) pill(g, (x + y) % 40 ? "#a9dcd6" : "#bfe8e2", x + 0.5, y + 0.5, 19, 19, 2);
     rect(g, "#7a4a2a", 0, 180, W, H);
+    for (let y = 196; y < H; y += 15) rect(g, "#683c20", 0, y, W, 1);
     rect(g, "#a9764c", 0, 180, W, 4);
     // Backofen mit Glut
-    rect(g, "#5b4a50", 12, 92, 78, 88);
-    rect(g, "#2a1420", 22, 112, 58, 40);
-    for (let i = 0; i < 7; i++) rect(g, i % 2 ? "#ff7a52" : "#ffc24b", 25 + i * 8, 150 - Math.abs(Math.sin(time / 9 + i)) * 18, 6, 2 + Math.abs(Math.sin(time / 9 + i)) * 18);
-    for (const x of [24, 40, 56, 72]) rect(g, "#ffe27a", x, 99, 6, 5);
+    pill(g, "#3a2c34", 11, 91, 80, 90, 7);
+    pill(g, "#6a5860", 13, 93, 76, 86, 5);
+    pill(g, "#2a1420", 20, 110, 62, 44, 6);
+    for (let i = 0; i < 7; i++) {
+      const high = 7 + Math.abs(Math.sin(time / 9 + i)) * 17;
+      g.fillStyle = i % 2 ? "#ff7a52" : "#ffc24b";
+      g.beginPath();
+      g.moveTo(23 + i * 8, 152);
+      g.quadraticCurveTo(24 + i * 8, 152 - high * 0.6, 28 + i * 8, 152 - high);
+      g.quadraticCurveTo(32 + i * 8, 152 - high * 0.6, 33 + i * 8, 152);
+      g.fill();
+    }
+    for (const x of [27, 43, 59, 75]) {
+      disc(g, "#3a2c34", x, 102, 4);
+      disc(g, "#ffe27a", x, 101.5, 3);
+    }
     // Die Pyramide wächst Krapfen um Krapfen.
     let n = 0;
     for (let row = 0; row < 5; row++)
       for (let k = 0; k < 5 - row; k++, n++) {
         const fall = Math.min(1, Math.max(0, (time - 20 - n * 9) / 16));
-        if (fall > 0) big(g, KRAPFEN, 218 + row * 10 + k * 20, 180 - row * 15 - (1 - fall) * 160, 1.5);
+        if (fall > 0) drawKrapfen(g, 218 + row * 10 + k * 20, 170 - row * 14 - (1 - fall) * 160, 1.3);
       }
-    const loser = 1 - winner;
-    const lx = 44;
-    big(g, BAKERS[loser]![0]!, lx, 226, 2);
-    for (const [x, y, s] of [[-12, 196, 9], [3, 204, 12], [-5, 212, 8], [9, 190, 7]] as const) {
-      rect(g, "#b3123f", lx + x, y, s, s);
-      rect(g, "#e8476a", lx + x + 2, y + 2, 3, 2);
-      rect(g, "#b3123f", lx + x + s / 2, y + s, 2, (time / 12 + x + 12) % 10);
+    const lx = 46;
+    drawBaker(g, winner ? 0 : 1, lx, 226, 2, { dir: [1, 0], step: 0 });
+    for (const [x, y, r] of [[-9, 200, 5], [7, 206, 6.5], [-2, 214, 4.5], [9, 188, 4]] as const) {
+      const drip = (time / 9 + x + 12) % 11;
+      pill(g, "#b3123f", lx + x - 1.2, y, 2.4, r + drip, 1.2);
+      disc(g, "#b3123f", lx + x, y, r, r * 0.8);
+      disc(g, "#ff8aa4", lx + x - r * 0.3, y - r * 0.3, r * 0.3, r * 0.2);
     }
     const jump = hop(time, 18);
-    rect(g, "#5f381f", W / 2 - 30 + jump, 222, 60 - jump * 2, 5);
-    big(g, BAKERS[winner]![jump > 6 ? 1 : 0]!, W / 2, 226 - jump, 1 + 4 * grow(time));
+    disc(g, "#5f381f", W / 2, 226, 32 - jump, 4);
+    drawBaker(g, winner, W / 2, 226 - jump, 1 + 4 * grow(time), { dir: [0, 1], step: 0, jump: jump > 6 });
   }
 
   /** Wände, Boden, Öfen, Säcke und Extras. */
   private paintBackdrop(g: CanvasRenderingContext2D): void {
-    const { look } = ROOMS[this.room]!;
-    const { floor, shadow, wall, tile: brick } = LOOKS[look];
-    rect(g, wall, 0, 0, W, H);
-    for (let x = 0; x < W; x += 20) for (const y of [0, H - 10]) rect(g, look === "kirmes" && x % 40 ? wall : brick, x + 1, y + 1, 18, 7);
-    for (let y = 10; y < H - 10; y += 20) for (const x of [0, W - 10]) rect(g, look === "kirmes" && y % 40 === 10 ? wall : brick, x + 1, y + 1, 7, 18);
-    rect(g, "#2a1420", OX - 1, OY - 1, COLS * CELL + 2, 1);
-    // Lichterkette auf der Wand
-    if (look === "advent" || look === "kirmes") for (let i = 0; i < 24; i++) rect(g, ["#ffe27a", "#ff7a52", "#7fd4ea"][i % 3]!, 6 + i * 13, 4 + (i % 2), 3, 3);
-    this.tiles.forEach((tile, at) => {
-      const x = at % COLS;
-      const y = Math.floor(at / COLS);
-      const px = OX + x * CELL;
-      const py = OY + y * CELL;
-      rect(g, floor[(x + y) % 2]!, px, py, CELL, CELL);
-      this.paintFloor(g, this.floor[at]!, px, py);
-      // Mehlstaub und Krümel
-      if (!this.floor[at]) for (let i = 0; i < 3; i++) if ((at * 7 + i * 5) % 4 === 0) rect(g, i % 2 ? shadow : "#fffdf0", px + ((at * 11 + i * 7) % 17), py + ((at * 5 + i * 9) % 17), 2, 1);
-      if (tile === "" && ["ofen", "sack", "kessel"].includes(this.tiles[at - COLS] ?? "ofen")) rect(g, shadow, px, py, CELL, 4);
-      if (tile === "ofen") this.paintOven(g, px, py);
-      else if (tile === "blech") {
-        rect(g, "#8a8794", px, py, CELL, CELL);
-        rect(g, "#b4b1bd", px + 1, py + 1, CELL - 2, CELL - 4);
-        rect(g, "#6b6474", px + 3, py + 4, CELL - 6, CELL - 9);
-        rect(g, "#e4e2ea", px + 1, py + 1, CELL - 2, 1);
-      } else if (tile === "kessel") {
-        rect(g, shadow, px + 1, py + 16, 19, 4);
-        rect(g, "#8a4a22", px + 2, py + 4, 16, 13);
-        rect(g, "#c9803a", px + 3, py + 4, 5, 12);
-        rect(g, "#e8b06a", px + 4, py + 5, 1, 9);
-        rect(g, "#5a2c14", px + 4, py + 17, 12, 2);
-        for (const hx of [0, 18]) rect(g, "#5a2c14", px + hx, py + 7, 2, 5);
-        rect(g, "#e8b06a", px + 1, py + 2, 18, 3);
-      } else if (tile === "sack") this.paintBox(g, px, py, at);
-      else if (this.items[at] && !this.jam[at]) {
-        rect(g, shadow, px + 3, py + 17, 16, 2);
-        rect(g, "#5a3015", px + 2, py + 2, 16, 16);
-        rect(g, "#fffdf0", px + 3, py + 3, 14, 14);
+    const { look: name } = ROOMS[this.room]!;
+    const look = LOOKS[name];
+    paintWall(g, look, W, H, name === "advent" || name === "kirmes", name === "kirmes");
+    const place = (paint: (tile: Tile, at: number, px: number, py: number) => void) => this.tiles.forEach((tile, at) => paint(tile, at, OX + (at % COLS) * CELL, OY + Math.floor(at / COLS) * CELL));
+    place((_, at, px, py) => {
+      paintTile(g, look.floor[((at % COLS) + Math.floor(at / COLS)) % 2]!, look.shadow, px, py, at, !this.floor[at]);
+      paintFloor(g, this.floor[at]!, px, py);
+      if (["ofen", "sack", "kessel"].includes(this.tiles[at - COLS] ?? "ofen")) paintShade(g, px, py);
+    });
+    place((tile, at, px, py) => {
+      if (tile === "ofen") paintOven(g, look, px, py);
+      else if (tile === "blech") paintTray(g, px, py);
+      else if (tile === "kessel") paintKettle(g, px, py);
+      else if (tile === "sack") {
+        if (look.box === "sack") paintSack(g, px, py, at % 2 === 1);
+        else if (look.box === "kiste") paintCrate(g, px, py);
+        else paintGift(g, px, py, at);
+      } else if (this.items[at] && !this.jam[at]) {
+        paintCard(g, px, py);
         ICONS[this.items[at]!].draw(g, px + 10, py + 10);
       }
     });
-  }
-
-  private paintFloor(g: CanvasRenderingContext2D, sign: string, px: number, py: number): void {
-    if (sign === "g") {
-      rect(g, "#f7fbff", px, py, CELL, CELL);
-      rect(g, "#dff0fa", px + 1, py + 1, CELL - 2, CELL - 2);
-      for (let i = 0; i < 6; i++) rect(g, "#ffffff", px + 4 + i, py + 11 - i, 2, 1);
-      for (const [x, y, c] of [[14, 5, "#ff9ab0"], [5, 15, "#9ad6a8"], [13, 14, "#ffd86a"]] as const) rect(g, c, px + x, py + y, 2, 1);
-    } else if (sign === "L") {
-      rect(g, "#5a3015", px + 1, py + 1, 18, 18);
-      rect(g, "#c9963c", px + 2, py + 2, 16, 16);
-      rect(g, "#2a2433", px + 4, py + 4, 12, 12);
-      for (const y of [7, 10, 13]) rect(g, "#5d5568", px + 4, py + y, 12, 1);
-    } else if (sign) {
-      const flat = BELTS[sign]![0] !== 0;
-      rect(g, "#5d5568", px, py, CELL, CELL);
-      if (flat) for (const y of [0, 17]) rect(g, "#a8a4b4", px, py + y, CELL, 3);
-      else for (const x of [0, 17]) rect(g, "#a8a4b4", px + x, py, 3, CELL);
-    }
-  }
-
-  private paintOven(g: CanvasRenderingContext2D, px: number, py: number): void {
-    const { oven, panel } = LOOKS[ROOMS[this.room]!.look];
-    rect(g, oven, px, py, CELL, CELL);
-    rect(g, panel, px + 1, py + 1, CELL - 2, 6);
-    rect(g, "#ffffff", px + 1, py + 1, CELL - 2, 1);
-    for (const dx of [3, 8, 13]) rect(g, "#d9d2c2", px + dx, py + 3, 3, 2);
-    rect(g, "#1c1420", px + 3, py + 9, 14, 8);
-    rect(g, "#d9d2c2", px + 5, py + 8, 10, 1);
-    rect(g, "#1c1420", px, py + CELL - 1, CELL, 1);
-  }
-
-  /** Mehlsack, Holzkiste oder Geschenk, je nach Backstube. */
-  private paintBox(g: CanvasRenderingContext2D, px: number, py: number, at: number): void {
-    const { box, shadow } = LOOKS[ROOMS[this.room]!.look];
-    rect(g, shadow, px + 3, py + 16, 16, 3);
-    if (box === "sack") return SACK.draw(g, px + 10, py + 10, { flip: at % 2 === 1 });
-    if (box === "kiste") {
-      rect(g, "#6e4220", px + 2, py + 3, 16, 15);
-      for (let i = 0; i < 3; i++) rect(g, i % 2 ? "#b87a42" : "#c98a4c", px + 3, py + 4 + i * 5, 14, 4);
-      for (const x of [3, 14]) rect(g, "#8a5a2c", px + x, py + 3, 3, 15);
-      rect(g, "#e0a868", px + 2, py + 3, 16, 1);
-      return;
-    }
-    const [paper, dark, ribbon] = ([["#d4301c", "#8f1a0d", "#ffe27a"], ["#2f8f5a", "#1f5f3a", "#fffdf0"], ["#5e97ff", "#2350b8", "#fffdf0"], ["#e8a0c0", "#b0608a", "#d4301c"]] as const)[at % 4]!;
-    rect(g, dark, px + 3, py + 5, 14, 13);
-    rect(g, paper, px + 3, py + 5, 14, 10);
-    rect(g, ribbon, px + 9, py + 4, 2, 14);
-    rect(g, ribbon, px + 3, py + 9, 14, 2);
-    for (const x of [6, 11]) rect(g, ribbon, px + x, py + 2, 3, 3);
   }
 
   /** Was sich in jedem Bild bewegt: Glut, Laufbänder, Kessel. */
@@ -792,68 +719,70 @@ export class Krapfenkrach implements Game {
     this.tiles.forEach((tile, at) => {
       const px = OX + (at % COLS) * CELL;
       const py = OY + Math.floor(at / COLS) * CELL;
-      if (tile === "ofen") {
-        const glow = (this.tick >> 3) + at * 3;
-        rect(g, glow % 4 < 2 ? "#ff7a52" : "#e0562c", px + 5, py + 13, 10, 3);
-        rect(g, "#ffc24b", px + 6 + (glow % 5), py + 12, 3, 2);
-      } else if (tile === "kessel") {
-        const left = KETTLE - (this.time % KETTLE);
-        const hot = left < SIMMER;
-        rect(g, hot && this.tick % 8 < 4 ? "#ff5a7a" : "#b3123f", px + 2, py + 3, 16, 2 + (hot ? 1 : 0));
-        for (let i = 0; i < (hot ? 5 : 2); i++) rect(g, "#e8476a", px + 4 + ((i * 5 + (this.tick >> 3) * 3) % 12), py + 1 - (hot ? (this.tick + i * 3) % 6 : 0), 3, 3);
-      } else if (tile === "" && BELTS[this.floor[at]!]) {
+      if (tile === "ofen") drawGlow(g, px, py, at, this.tick);
+      else if (tile === "kessel") drawBrew(g, px, py, this.tick, KETTLE - (this.time % KETTLE) < SIMMER);
+      else if (tile === "" && BELTS[this.floor[at]!]) {
         const [dx, dy] = BELTS[this.floor[at]!]!;
-        const shift = (this.tick * BELT) % 10;
-        for (const n of [0, 1]) {
-          const along = n * 10 + shift;
-          const p = dx + dy > 0 ? along : CELL - 2 - along;
-          // Pfeilspitze, die mit dem Band wandert
-          for (const [back, side] of [[0, 9], [2, 7], [2, 11], [4, 5], [4, 13]] as const) rect(g, "#ffd23c", px + (dx ? clampIn(p - back * dx) : side), py + (dx ? side : clampIn(p - back * dy)), 2, 2);
+        g.save();
+        g.beginPath();
+        g.rect(px, py, CELL, CELL);
+        g.clip();
+        g.translate(px + 10, py + 10);
+        g.rotate(Math.atan2(dy, dx));
+        g.strokeStyle = "#ffd23c";
+        g.lineWidth = 2;
+        g.lineCap = g.lineJoin = "round";
+        g.beginPath();
+        // Pfeilspitzen, die mit dem Band wandern
+        for (const n of [-1, 0, 1, 2]) {
+          const x = n * 10 - 10 + ((this.tick * BELT) % 10);
+          g.moveTo(x - 3.5, -3.8);
+          g.lineTo(x, 0);
+          g.lineTo(x - 3.5, 3.8);
         }
-      } else if (tile === "" && this.floor[at] === "L" && this.tick % 40 < 20) rect(g, "#ffe27a", px + 8, py + 2, 4, 2);
+        g.stroke();
+        g.restore();
+      } else if (tile === "" && this.floor[at] === "L") {
+        g.globalAlpha = 0.35 + Math.sin(this.tick / 10) * 0.35;
+        disc(g, "#fff3b0", px + 10, py + 3, 2.4, 1);
+        g.globalAlpha = 1;
+      }
     });
   }
 
   draw(g: CanvasRenderingContext2D): void {
-    const { shadow, look } = { ...LOOKS[ROOMS[this.room]!.look], look: ROOMS[this.room]!.look };
+    const { look } = ROOMS[this.room]!;
     this.backdrop.draw(g, `${this.room} ${this.tiles.join()} ${this.items.join()} ${this.jam.map((n) => (n ? 1 : 0)).join("")}`, (b) => this.paintBackdrop(b));
     this.drawMoving(g);
-    this.jam.forEach((n, at) => {
-      if (!n) return;
-      const px = OX + (at % COLS) * CELL;
-      const py = OY + Math.floor(at / COLS) * CELL;
-      const pad = n < 8 ? 5 - n / 2 : 0;
-      const wet = (dx: number, dy: number) => (inside((at % COLS) + dx, Math.floor(at / COLS) + dy) ? this.jam[at + dx + dy * COLS]! > 0 : false);
-      const left = wet(-1, 0) ? 0 : 2;
-      const top = wet(0, -1) ? 0 : 2;
-      rect(g, "#b3123f", px + left + pad, py + top + pad, CELL - left - (wet(1, 0) ? 0 : 2) - pad * 2, CELL - top - (wet(0, 1) ? 0 : 2) - pad * 2);
-      rect(g, "#e8476a", px + 5 + pad, py + 5 + pad, 10 - pad * 2, 10 - pad * 2);
-      rect(g, "#ffb3c2", px + 6 + ((at * 7) % 6), py + 6 + ((at * 5) % 6), 2, 2);
-    });
-    if (this.time > KETTLE - SIMMER && KETTLE - (this.time % KETTLE) < SIMMER && this.tick % 12 < 6) for (const at of this.spills()) rect(g, "#e8476a", OX + (at % COLS) * CELL + 8, OY + Math.floor(at / COLS) * CELL + 8, 4, 4);
+    drawJam(g, this.jam, COLS, OX, OY);
+    if (this.time > KETTLE - SIMMER && KETTLE - (this.time % KETTLE) < SIMMER && this.tick % 12 < 6) for (const at of this.spills()) disc(g, "#e8476a", OX + (at % COLS) * CELL + 10, OY + Math.floor(at / COLS) * CELL + 10, 3);
     for (const k of this.krapfen) {
-      const puff = Math.sin(this.tick / (k.timer < 50 ? 3 : 8));
-      rect(g, shadow, k.x - 7, k.y + 6, 15, 3);
-      big(g, KRAPFEN, k.x, k.y + 8 + puff, 1.1 + puff * 0.12);
-      if (k.timer < 50 && this.tick % 8 < 4) rect(g, "#b3123f", k.x - 3, k.y - 2, 6, 4);
-      if (k.chili) for (const [dx, dy] of [[-4, -3], [3, -4], [0, 1]] as const) rect(g, "#d4301c", k.x + dx, k.y + dy, 2, 2);
+      const hot = k.timer < 50;
+      const puff = Math.sin(this.tick / (hot ? 3 : 8));
+      disc(g, "rgb(50 20 40 / 0.3)", k.x + 0.8, k.y + 7, 8, 2.2);
+      drawKrapfen(g, k.x, k.y - puff * 0.3, 1.02 + puff * (hot ? 0.1 : 0.05), { chili: k.chili ?? false, flash: hot && this.tick % 8 < 4 });
     }
     // Wohin das nächste Blech kommt
     const next = SPIRAL[this.trays];
-    if (next && this.time > trayTime(this.trays) - 60 && this.tick % 10 < 5) for (const s of next) rect(g, "#ff3b1f", OX + s.x * CELL + 7, OY + s.y * CELL + 7, 6, 6);
+    if (next && this.time > trayTime(this.trays) - 60) {
+      g.globalAlpha = 0.55 + Math.sin(this.tick / 3) * 0.35;
+      g.strokeStyle = "#ff3b1f";
+      g.lineWidth = 2;
+      for (const s of next) {
+        g.beginPath();
+        g.roundRect(OX + s.x * CELL + 2, OY + s.y * CELL + 2, CELL - 4, CELL - 4, 3);
+        g.stroke();
+      }
+      g.globalAlpha = 1;
+    }
     for (const i of ([0, 1] as const).toSorted((a, b) => this.bakers[a].y - this.bakers[b].y)) {
       const b = this.bakers[i];
       if (b.out) continue;
-      rect(g, shadow, b.x - 6, b.y + 7, 13, 3);
+      disc(g, "rgb(50 20 40 / 0.3)", b.x + 0.6, b.y + 8.4, 7, 2.2);
       if (b.safe > 0 && b.safe % 8 < 3) continue;
-      (b.dir[1] < 0 ? BACKS : BAKERS)[i]![Math.floor(b.step / 7) % 2]!.draw(g, b.x, b.y - 2, { flip: Math.floor(b.step / 14) % 2 === 1 });
-      if (b.apron) for (const x of [-4, -1, 2]) rect(g, "#5e97ff", b.x + x, b.y + 3, 2, 5);
-      if (b.slow > 0) for (const [x, y] of [[-7, 6], [-2, 8], [4, 6]] as const) {
-        rect(g, "#ffffff", b.x + x, b.y + y - (this.tick % 20 < 10 ? 1 : 0), 5, 4);
-        rect(g, "#c9d7e2", b.x + x, b.y + y + 3, 5, 1);
-      }
+      drawBaker(g, i, b.x, b.y + 9, 0.95, { dir: b.dir, step: b.step, apron: b.apron, cream: b.slow > 0 });
     }
     this.fx.draw(g);
-    if (look === "advent") for (let n = 0; n < 24; n++) rect(g, "#ffffff", (n * 57 + Math.sin(this.tick / 40 + n) * 9) % W, (n * 41 + this.tick * (0.3 + (n % 3) * 0.15)) % H, 2, 2);
+    if (look === "advent") for (let n = 0; n < 24; n++) disc(g, "#ffffff", (n * 57 + Math.sin(this.tick / 40 + n) * 9) % W, (n * 41 + this.tick * (0.3 + (n % 3) * 0.15)) % H, 0.8 + (n % 3) * 0.3);
   }
 }
