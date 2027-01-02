@@ -123,3 +123,35 @@ it("zeigt beim ersten Start die Steuerung und startet danach sofort; das Regal r
   expect(await page.isVisible(".overlay")).toBe(false);
   await page.close();
 });
+
+it("wählt auf der Startseite mit den Pfeiltasten und startet mit Enter", async () => {
+  const page = await browser.newPage({ viewport: { width: 1366, height: 768 }, reducedMotion: "reduce", locale: "de-DE" });
+  await page.goto(site);
+  const chosen = () => page.evaluate(() => {
+    const cart = document.querySelector(".cart:has(:checked)")!;
+    const r = cart.getBoundingClientRect();
+    return [cart.querySelector("input")!.value, r.top >= 0 && r.bottom <= innerHeight, document.querySelector("#name")!.textContent];
+  });
+  const at = (n: number) => [GAMES[n]!.id, true, GAMES[n]!.name];
+  for (const [key, n] of [["ArrowLeft", 0], ["ArrowUp", 0], ["ArrowDown", 2], ["ArrowRight", 3], ["ArrowDown", 5], ["ArrowUp", 3], ["ArrowLeft", 2]] as const) {
+    await page.keyboard.press(key);
+    expect(await chosen(), key).toEqual(at(n));
+  }
+  for (let i = 0; i < GAMES.length; i++) await page.keyboard.press("ArrowDown");
+  expect(await chosen()).toEqual(at(GAMES.length - 1));
+  // Die Schwierigkeit behält ihre eigenen Pfeiltasten.
+  await page.focus("[name=stufe]:checked");
+  await page.keyboard.press("ArrowRight");
+  expect((await chosen())[0]).toBe(GAMES.at(-1)!.id);
+  await page.keyboard.press("Shift+Tab");
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await page.keyboard.press("Enter");
+  // Die Steuerung bleibt stehen, bis noch einmal gedrückt wird.
+  expect(await page.isVisible("#overlay-help")).toBe(true);
+  await page.keyboard.press("Enter");
+  expect(await page.isVisible(".overlay")).toBe(false);
+  await page.keyboard.press("ArrowDown");
+  expect(await page.evaluate(() => document.body.dataset.playing)).toBeDefined();
+  expect((await chosen())[0]).toBe(GAMES.at(-1)!.id);
+  await page.close();
+});

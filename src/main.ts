@@ -388,6 +388,12 @@ function pairingBadge(kind: Pairing): HTMLElement {
   return badge;
 }
 
+function pick(item: GameInfo): void {
+  choose(item);
+  history.replaceState(history.state, "", gameUrl(item));
+  document.title = `${item.name} – Flimmerknuff`;
+}
+
 // Spielmodule im Regal
 const carts = $("#carts");
 for (const item of GAMES) {
@@ -399,9 +405,7 @@ for (const item of GAMES) {
   input.value = item.id;
   input.checked = item === info;
   input.addEventListener("change", () => {
-    choose(item);
-    history.replaceState(history.state, "", gameUrl(item));
-    document.title = `${item.name} – Flimmerknuff`;
+    pick(item);
     // Die Startknöpfe sollen nach der Wahl immer zu sehen sein.
     const { top, bottom } = $(".start .row").getBoundingClientRect();
     if (top < 0 || bottom > innerHeight) $(".start").scrollIntoView({ block: "start", behavior: calm.matches ? "auto" : "smooth" });
@@ -415,6 +419,36 @@ for (const item of GAMES) {
   label.append(input, picture, name, pairingBadge(item.pairing), best);
   carts.append(label);
 }
+
+/** Auf der Startseite wählen die Pfeiltasten im Regal, Enter startet das gewählte Spiel allein. */
+addEventListener("keydown", (e) => {
+  if (mode !== "demo" || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || document.querySelector("dialog[open]")) return;
+  const focus = document.activeElement;
+  const shelf = [...carts.querySelectorAll<HTMLInputElement>("input")];
+  if (e.code === "Enter" && !e.repeat && (focus === document.body || shelf.includes(focus as HTMLInputElement))) {
+    e.preventDefault();
+    e.stopImmediatePropagation(); // derselbe Druck soll im Spiel noch nicht feuern
+    play(1);
+    return;
+  }
+  // Bei der Schwierigkeit wechseln die Pfeile wie gewohnt die Stufe.
+  if (focus instanceof HTMLInputElement && !shelf.includes(focus)) return;
+  const tops = shelf.map((el) => el.parentElement!.offsetTop);
+  const columns = tops.filter((top) => top === tops[0]).length;
+  const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns }[e.code];
+  if (!step) return;
+  e.preventDefault();
+  const from = GAMES.indexOf(info);
+  let to = from + step;
+  // Von der letzten vollen Reihe geht es auch rechts hinunter zum einzelnen letzten Modul.
+  if (to >= GAMES.length && tops.at(-1)! > tops[from]!) to = GAMES.length - 1;
+  const input = shelf[to];
+  if (!input) return;
+  input.checked = true;
+  input.focus({ preventScroll: true });
+  input.parentElement!.scrollIntoView({ block: "nearest", behavior: calm.matches || e.repeat ? "auto" : "smooth" });
+  pick(GAMES[to]!);
+});
 
 /** Etiketten: Ausschnitte aus echten Spielbildern. */
 function drawLabels(): void {
