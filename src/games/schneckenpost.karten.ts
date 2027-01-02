@@ -1,5 +1,10 @@
 /** Zimmer der Schneckenpost, eigens erzeugt. # Regal, $ Paket, o Platz, * Paket am Platz, @ Schnecke, + Schnecke am Platz. way: ein Lösungsweg. */
 export const ROOMS: readonly { rows: readonly string[]; way: string }[] = [
+  // Zum Einstieg: schieben, um die Ecke, zwei Pakete, Wand im Weg
+  { rows: ["#########","#########","###...###","###...###","#.@.$..o#","###...###","###...###","#########","#########"], way: "RRRR" },
+  { rows: ["#########","#########","##.....##","##.$...##","##.....##","##..@..##","##....o##","#########","#########"], way: "LLUURRRURDDD" },
+  { rows: ["#########","#########","##.....##","##.$.o.##","##.....##","##.$.o.##","##..@..##","#########","#########"], way: "LLURRLLUURR" },
+  { rows: ["#########","#.......#","#.$...$.#","#...#...#","#...#...#","#..@#...#","#.o...o.#","#########","#########"], way: "UUUULDDDDRUUURRURDDDD" },
   { rows: ["#########","#.......#","##..###.#","##....$@#","##......#","#..###..#","#.##....#","#.##o...#","#########"], way: "LLLDLLUURDLDRRRURDDDRDLL" },
   { rows: ["#########","####.##.#","###.....#","#@$.....#","#.$#....#","#..#o...#","#.#.o.###","#......##","#########"], way: "RRURDDDUULLLDDRULURRURDD" },
   { rows: ["#########","#.......#","##..###.#","##..##.##","##...$@##","#.#$..###","#...oo..#","#.......#","#########"], way: "LDLDLUULUURDDDRDDLLURRURULDLULUURDDDRDDLLUR" },

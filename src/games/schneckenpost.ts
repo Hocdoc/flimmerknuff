@@ -70,11 +70,16 @@ export class Schneckenpost implements Game {
 
   get hud(): Hud {
     const s = Math.ceil(this.left / 60);
-    return { scores: [this.score[0], this.o.players === 2 ? this.score[1] : null], lives: null, middle: `${this.place.name} ${this.level}`, clock: `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` };
+    return { scores: [this.score[0], this.o.players === 2 ? this.score[1] : null], lives: null, middle: this.desks.some((d) => !d.done && d.boxes.some((b) => this.stuck(b))) ? t("Feuer = zurück", "Fire = undo") : `${this.place.name} ${this.level}`, clock: `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` };
   }
 
   private get place() {
-    return PLACES[Math.floor((this.level - 1) / 5) % PLACES.length]!;
+    return PLACES[Math.floor((this.level - 1) / 6) % PLACES.length]!;
+  }
+
+  /** Aus einem Eck ohne Zielfeld bringt man ein Paket nie mehr heraus. */
+  stuck(b: number): boolean {
+    return !this.goals.includes(b) && (this.walls[b - 1]! || this.walls[b + 1]!) && (this.walls[b - SIZE]! || this.walls[b + SIZE]!);
   }
 
   private load(): void {
@@ -252,7 +257,7 @@ export class Schneckenpost implements Game {
       for (const b of d.boxes) {
         const moving = b === d.pushing && d.move > 0;
         const [x, y] = this.middle(i, b);
-        drawParcel(g, x - (moving ? dx * f * c : 0), y - (moving ? dy * f * c : 0), c / 24, this.goals.includes(b));
+        drawParcel(g, x - (moving ? dx * f * c : 0), y - (moving ? dy * f * c : 0), c / 24, this.goals.includes(b), !moving && this.stuck(b));
       }
       const [x, y] = this.middle(i, d.at);
       const back = d.from !== d.at ? f * c : 0;
@@ -309,17 +314,23 @@ export class Schneckenpost implements Game {
 }
 
 /** Paket, mittig; am Ziel bekommt es einen Stempel. */
-function drawParcel(g: G, x: number, y: number, size: number, done: boolean): void {
+function drawParcel(g: G, x: number, y: number, size: number, done: boolean, stuck = false): void {
   pose(g, x, y, { size }, () => {
     g.globalAlpha = 0.25;
     pill(g, "#1b0a16", -8, -6, 19, 17, 3);
     g.globalAlpha = 1;
     pill(g, INK, -10, -10, 20, 20, 3.2);
-    pill(g, done ? "#8fc46a" : "#d69a58", -9.2, -9.2, 18.4, 18.4, 2.6);
-    pill(g, done ? "#b4de8c" : "#eab878", -9.2, -9.2, 18.4, 5.5, 2.6);
+    pill(g, done ? "#8fc46a" : stuck ? "#d4301c" : "#d69a58", -9.2, -9.2, 18.4, 18.4, 2.6);
+    pill(g, done ? "#b4de8c" : stuck ? "#f0705c" : "#eab878", -9.2, -9.2, 18.4, 5.5, 2.6);
     rect(g, done ? "#fff6dc" : "#b0382c", -1.6, -9.2, 3.2, 18.4);
     rect(g, done ? "#fff6dc" : "#b0382c", -9.2, -1.6, 18.4, 3.2);
     if (done) line(g, "#2f6a2c", 2.4, [-5, 0], [-1.5, 4], [5.5, -5]);
+    else if (stuck) {
+      // Pfeil zurück
+      disc(g, "#fff6dc", 0, 0, 7.4);
+      line(g, "#b0382c", 2.2, [4.5, 3], [4.5, -1], [-3.5, -1]);
+      line(g, "#b0382c", 2.2, [-0.8, -4], [-4, -1], [-0.8, 2]);
+    }
     else {
       disc(g, "#b0382c", -2.6, -9.6, 2.4, 1.6);
       disc(g, "#b0382c", 2.6, -9.6, 2.4, 1.6);

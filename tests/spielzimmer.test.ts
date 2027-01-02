@@ -231,23 +231,35 @@ describe("Wirtshausrunde", () => {
 });
 
 describe("Schneckenpost", () => {
-  it("hat zwanzig Zimmer, und jeder Lösungsweg stimmt, auch gespiegelt", () => {
-    expect(ROOMS).toHaveLength(20);
+  it("hat vierundzwanzig Zimmer, und jeder Lösungsweg stimmt, auch gespiegelt", () => {
+    expect(ROOMS).toHaveLength(24);
     for (const room of ROOMS) expect(room.rows.every((r) => r.length === SIZE) && room.rows.length === SIZE).toBe(true);
-    for (let start = 1; start <= 40; start++) {
+    for (let start = 1; start <= 48; start++) {
       const game = new Schneckenpost({ ...options(1), start });
       for (let n = 0; n < 60 * 90 && game.level === start && !game.result; n++) game.update([game.bot(0), IDLE]);
       expect(game.level, `Zimmer ${start}`).toBe(start + 1);
     }
   });
   it("nimmt Züge samt Paket zurück", () => {
-    const game = new Schneckenpost(options(1));
+    const game = new Schneckenpost({ ...options(1), start: 6 });
     const d = game.desks[0]!;
     const before = [d.at, ...d.boxes];
     for (let n = 0; n < 200; n++) game.update([game.bot(0), IDLE]);
     expect([d.at, ...d.boxes]).not.toEqual(before);
     run(game, 400, FIRE);
     expect([d.at, ...d.boxes]).toEqual(before);
+  });
+  it("warnt vor Paketen im Eck, nie auf dem Lösungsweg", () => {
+    for (let start = 1; start <= 24; start++) {
+      const game = new Schneckenpost({ ...options(1), start });
+      for (let n = 0; n < 60 * 90 && game.level === start; n++) {
+        game.update([game.bot(0), IDLE]);
+        if (game.desks[0]!.boxes.some((b) => game.stuck(b))) expect.fail(`Zimmer ${start}`);
+      }
+    }
+    const game = new Schneckenpost({ ...options(1), start: 2 });
+    game.desks[0]!.boxes = [2 * SIZE + 2];
+    expect(game.hud.middle).toContain("Feuer");
   });
   it("schließt den Schalter, wenn niemand rechtzeitig fertig wird", () => {
     const game = new Schneckenpost(options(2));

@@ -424,7 +424,7 @@ export const GAMES: readonly GameInfo[] = [
   {
     id: "schneckenpost",
     name: "Schneckenpost",
-    text: t("Die Schnecke bringt die Post, nur eilig hat sie es nicht. Schieb alle Pakete auf ihre Plätze, bevor der Schalter schließt. Schieben geht, ziehen nicht, also schau gut, wo du anfängst. Wer sich verschoben hat, nimmt Züge zurück, so viele man will. Zwanzig Zimmer vom Postamt bis zum Nachtschalter; zu zweit bekommt ihr beide dasselbe Rätsel.", "The snail delivers the mail, just not in a hurry. Push every parcel to its place before the counter closes. You can push but not pull, so think about where to start. If you get stuck, take back as many moves as you like. Twenty rooms from the post office to the night counter; with two players, you both get the same puzzle."),
+    text: t("Die Schnecke bringt die Post, nur eilig hat sie es nicht. Schieb alle Pakete auf ihre Plätze, bevor der Schalter schließt. Schieben geht, ziehen nicht, also schau gut, wo du anfängst. Liegt ein Paket im falschen Eck, wird es rot: Nimm mit Feuer Züge zurück, so viele du willst. Vierundzwanzig Zimmer vom Postamt bis zum Nachtschalter; zu zweit bekommt ihr beide dasselbe Rätsel.", "The snail delivers the mail, just not in a hurry. Push every parcel to its place before the counter closes. You can push but not pull, so think about where to start. A parcel in the wrong corner turns red: press fire to take back as many moves as you like. Twenty-four rooms from the post office to the night counter; with two players, you both get the same puzzle."),
     one: t("Allein auf Punkte", "Alone for points"),
     two: t("Um die Wette", "Race each other"),
     pairing: "wette",
